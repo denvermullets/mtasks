@@ -19,7 +19,7 @@ Issues for this repo live in jait, team **Issue Tracker** (prefix `JAIT`, `team_
 - **Apply / remove labels**: `update_issue` with `label_ids`. This **replaces** the whole set, so read the current labels first and send the merged list. Look up label IDs with `list_labels` and create missing ones with `create_label`.
 - **Close**: comment first, then `update_issue` with `lane_id: 15` (Done), or `16` (Cancelled) for wontfix or out-of-scope.
 - **Blocking**: `create_issue_dependency` (`direction: blocked_by` / `blocking`). Inspect with `list_issue_dependencies`.
-- **Editing long descriptions**: prefer the section-scoped description tools where they exist over rewriting a whole issue or project description.
+- **Editing long descriptions**: don't rewrite a whole description through `update_issue` / `update_project`. Read part of one with `list_issue_sections` / `get_issue_section` (or `list_project_sections` / `get_project_section`). Edit with `edit_issue_description` / `edit_project_description` for small find-and-replace changes, `replace_issue_section` / `replace_project_section` to rewrite a `##` section, or `append_to_issue_section` / `append_to_project_section` to add to the end of one.
 
 ## When a skill says "publish to the issue tracker"
 
