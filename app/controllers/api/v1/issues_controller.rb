@@ -63,6 +63,7 @@ module Api
 
         @issue.assign_attributes_touching_labels(issue_params)
         @issue.apply_lane_timestamps!
+        IssueAssigneeDrop.call(@issue)
 
         if @issue.save
           @issue.enqueue_velocity_recalculation!
