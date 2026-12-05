@@ -209,6 +209,33 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, 'Hay issue'
   end
 
+  test "a cross-team issue shows to the project's team and links at the project team's URL" do
+    dashboard = @user.dashboards.create!(name: 'Today')
+    project = @team.projects.create!(name: 'Shared Project')
+    home = @workspace.teams.create!(name: 'Home Team', identifier: 'HOM')
+    home.team_memberships.create!(user: @other_user)
+    group_with(dashboard, project)
+    cross = create_issue(team: home, title: 'Cross team work', project: project, due_date: @today)
+
+    get dashboard_path(dashboard)
+
+    assert_response :success
+    assert_includes response.body, 'Cross team work'
+    assert_select "a##{dom_id(cross, :dashboard_row)}[href=?]", team_issue_path(@team, cross)
+  end
+
+  test 'a cross-team issue stays hidden from a viewer in neither team' do
+    project = @team.projects.create!(name: 'Shared Project')
+    group_with(@other_dashboard, project)
+    create_issue(team: @other_team, title: 'Cross team work', project: project, due_date: @today)
+    sign_in_as(@other_user)
+
+    get dashboard_path(@other_dashboard)
+
+    assert_response :success
+    assert_not_includes response.body, 'Cross team work'
+  end
+
   test 'team narrows the rows and the header pills' do
     dashboard = @user.dashboards.create!(name: 'Today')
     second_team = member_team('Second Team', 'DST')

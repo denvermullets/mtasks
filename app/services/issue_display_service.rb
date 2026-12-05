@@ -154,7 +154,7 @@ class IssueDisplayService
 
     all_groups = case association_name
                  when :lane then team.lanes.order(:position)
-                 when :project then team.projects
+                 when :project then projects_for_grouping(team, loaded_issues)
                  when :assignee then team.users
                  when :label then team.labels
                  when :parent_issue then nil
@@ -178,14 +178,14 @@ class IssueDisplayService
                         end
 
       if issues_in_group.empty? && !options[:show_empty_groups]
-        @empty_groups << { name: group_name_for(group), object: group }
+        @empty_groups << { name: group_name_for(group, team), object: group }
         next
       end
 
       # Closed projects only earn a group when they still have matching issues
       next if issues_in_group.empty? && closed_project?(group)
 
-      groups[group_name_for(group)] = { object: group, issues: issues_in_group }
+      groups[group_name_for(group, team)] = { object: group, issues: issues_in_group }
     end
 
     # Add "No X" group for optional associations (skip lane since it's required)
@@ -233,7 +233,16 @@ class IssueDisplayService
     group.is_a?(Project) && group.status.in?(%w[completed cancelled])
   end
 
-  def group_name_for(object)
+  # The team's own projects plus other teams' projects that hold any of the issues being grouped.
+  def projects_for_grouping(team, loaded_issues)
+    foreign_ids = loaded_issues.filter_map(&:project_id).uniq - team.projects.pluck(:id)
+    return team.projects if foreign_ids.empty?
+
+    team.projects.to_a + Project.includes(:team).where(id: foreign_ids).order(:name).to_a
+  end
+
+  def group_name_for(object, home_team = @team)
+    return ApplicationController.helpers.project_label(object, home_team) if object.is_a?(Project)
     return object.name if object.respond_to?(:name)
 
     object.to_s

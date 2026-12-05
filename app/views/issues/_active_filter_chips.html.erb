@@ -13,7 +13,11 @@
     next if selected.empty? && !no_project
 
     by_id = meta[:collection].index_by(&:id)
-    names = selected.map { |id| by_id[id]&.public_send(meta[:name_attr]) || id.to_s }
+    names = selected.map do |id|
+      record = by_id[id]
+      next id.to_s unless record
+      key == 'project_ids' ? project_label(record, current_team) : record.public_send(meta[:name_attr])
+    end
     values = selected.map.with_index { |id, i| { value: id.to_s, label: names[i] } }
     values.unshift({ value: DisplayOptionsService::NO_PROJECT, label: 'No project' }) if no_project
     acc << { key: key, label: meta[:label], values: values }
