@@ -107,7 +107,17 @@ class DashboardIssuesQuery < Service
   def source_team_ids(sources)
     return label_team_ids(sources) unless sources.pooled
 
-    (sources.team_ids + sources.project_ids.map { |id| accessible_project_ids[id] }).uniq
+    (sources.team_ids + sources.project_ids.map { |id| accessible_project_ids[id] } +
+      cross_team_home_ids(sources)).uniq
+  end
+
+  # Home teams of the cross-team issues the group's project sources show, so their team tabs appear.
+  def cross_team_home_ids(sources)
+    return [] if sources.project_ids.empty?
+
+    shown = Issue.where(project_id: sources.all_project_ids)
+                 .or(Issue.where(project_id: sources.project_ids, assignee_id: @user.id))
+    shown.where.not(team_id: accessible_project_ids.values_at(*sources.project_ids)).distinct.pluck(:team_id)
   end
 
   def label_team_ids(sources)
@@ -141,11 +151,16 @@ class DashboardIssuesQuery < Service
   def base_scope(sources)
     return Issue.none if sources.empty?
 
-    scope = @refinements.base_scope.left_joins(:project).where(team_id: accessible_team_ids)
+    scope = visible_scope(@refinements.base_scope.left_joins(:project))
     scope = source_scope(scope, sources)
     scope = scope.where(assignee_id: @user.id) if @mine
     scope = scope.where(team_id: team_id) if team_id
     @refinements.narrow(scope, accessible_team_ids)
+  end
+
+  # An issue is visible through its home team or, when cross-team, its project's team.
+  def visible_scope(scope)
+    scope.where('issues.team_id IN (:ids) OR projects.team_id IN (:ids)', ids: accessible_team_ids)
   end
 
   def source_scope(scope, sources)

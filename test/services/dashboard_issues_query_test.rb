@@ -40,6 +40,34 @@ class DashboardIssuesQueryTest < ActiveSupport::TestCase
     assert_equal [in_project], issues_for(query, group)
   end
 
+  test "a cross-team issue shows to a project-team member who isn't in its home team" do
+    group = group_with(@project_b)
+    cross = create_issue(@other_team, project: @project_b, due_date: TODAY)
+
+    result = query
+    assert_equal [cross], issues_for(result, group)
+    assert_equal 1, result.due_today_count
+  end
+
+  test 'a cross-team issue stays hidden from a viewer in neither team' do
+    create_issue(@team_a, project: @project_b, due_date: TODAY)
+    dashboard = @other_user.dashboards.create!(name: 'Other')
+    group = dashboard.groups.create!(name: 'G')
+    group.sources.create!(source: @project_b, include_all: true)
+
+    result = DashboardIssuesQuery.call(user: @other_user, dashboard: dashboard, today: TODAY)
+    assert_empty issues_for(result, group)
+    assert_equal 0, result.due_today_count
+  end
+
+  test "the team list includes a cross-team issue's home team" do
+    @team_a.team_memberships.find_by(user: @user).destroy!
+    group_with(@project_b)
+    create_issue(@team_a, project: @project_b, due_date: TODAY)
+
+    assert_equal [@team_b.id, @team_a.id].sort, query.team_ids.sort
+  end
+
   test 'labels narrow a team to issues carrying any of them' do
     bug = @team_a.labels.create!(name: 'bug', color: '#ff0000')
     urgent = @team_a.labels.create!(name: 'urgent', color: '#ff8800')
