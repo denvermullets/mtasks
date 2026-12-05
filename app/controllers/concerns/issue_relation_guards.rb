@@ -5,12 +5,38 @@ module IssueRelationGuards
 
   private
 
+  # Collections are already loaded by `create`, which needs them to check the references.
   def render_invalid_new
-    @issue.errors.add(:project_id, 'is not a project you can use') unless create_project_allowed?
     @team = current_team
     @return_to = navigation_return_path
-    load_form_collections
-    render :new, status: :unprocessable_entity
+    render_invalid_form(:new)
+  end
+
+  # A form post re-renders its template; a request limited to turbo_stream (the template has no
+  # such format) gets the errors as an alert in the flash container instead. Either way it is a 422.
+  def render_invalid_form(template)
+    if request.formats.include?(Mime[:html])
+      render template, status: :unprocessable_entity
+    else
+      render turbo_stream: turbo_stream.append(
+        'flash_messages', partial: 'shared/flash',
+                          locals: { message: @issue.errors.full_messages.to_sentence, type: 'alert' }
+      ), status: :unprocessable_entity
+    end
+  end
+
+  # A new issue's lane, labels and assignee come from its home team (the current team) plus the
+  # chosen project's team, and its project and parent must be ones the user can use. Every problem
+  # is recorded so the form shows them all.
+  def create_references_valid?
+    @issue.errors.add(:project_id, 'is not a project you can use') unless create_project_allowed?
+    @issue.errors.add(:parent_issue_id, 'is not an issue you can use as a parent') unless create_parent_allowed?
+    form_references_valid?(@issue, issue_params)
+  end
+
+  def create_parent_allowed?
+    parent_id = issue_params[:parent_issue_id].presence
+    parent_id.nil? || current_team.issues.exists?(id: parent_id)
   end
 
   def require_home_team_member!

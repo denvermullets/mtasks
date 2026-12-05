@@ -50,8 +50,9 @@ class IssuesController < ApplicationController
   def create
     @issue = current_team.issues.new(issue_params)
     @issue.creator = Current.user
+    load_form_collections
 
-    if create_project_allowed? && @issue.save
+    if create_references_valid? && @issue.save
       track_issue_created
       detect_issue_references
       notify_mentions_on(@issue, text: @issue.description)
@@ -83,7 +84,7 @@ class IssuesController < ApplicationController
         format.html { redirect_to return_to_path || [@issue.team, @issue], notice: 'Issue was successfully updated.' }
       end
     else
-      render :edit, status: :unprocessable_entity
+      render_invalid_form(:edit)
     end
   end
 
@@ -138,9 +139,8 @@ class IssuesController < ApplicationController
     redirect_to team_issue_path(@issue.team, @issue), alert: 'You do not have permission to modify this issue.'
   end
 
-  # Lanes and labels must come from the home team; the assignee from home team plus project's team.
   def render_invalid_references
-    render :edit, status: :unprocessable_entity
+    render_invalid_form(:edit)
   end
 
   def redirect_after_create
