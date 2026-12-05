@@ -2,10 +2,12 @@ class IssuesController < ApplicationController
   include FormCollections
   include MentionNotifying
   include IssueIndexFilters
+  include IssueRelationGuards
 
   before_action :require_team!
   before_action :set_issue, only: %i[show edit update destroy card]
   before_action :authorize_issue_modification!, only: %i[edit update destroy]
+  before_action :require_home_team_member!, only: %i[destroy]
   before_action :load_display_options, only: %i[index]
   # Included below the filters above: its before_action must run after set_issue.
   include VektisIssueTracking
@@ -49,7 +51,7 @@ class IssuesController < ApplicationController
     @issue = current_team.issues.new(issue_params)
     @issue.creator = Current.user
 
-    if @issue.save
+    if create_project_allowed? && @issue.save
       track_issue_created
       detect_issue_references
       notify_mentions_on(@issue, text: @issue.description)
@@ -58,9 +60,7 @@ class IssuesController < ApplicationController
       NotificationService.notify_issue_created(issue: @issue, actor: Current.user)
       redirect_after_create
     else
-      @return_to = navigation_return_path
-      load_form_collections
-      render :new, status: :unprocessable_entity
+      render_invalid_new
     end
   end
 
@@ -70,7 +70,7 @@ class IssuesController < ApplicationController
 
   def update
     load_form_collections
-    return render_invalid_references unless form_references_valid?(@issue, issue_params)
+    return render_invalid_references if issue_params_refused? || !form_references_valid?(@issue, issue_params)
 
     assign_update_attributes
 

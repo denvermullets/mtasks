@@ -15,7 +15,7 @@ class IssueDependenciesController < ApplicationController
     # count rather than each: one event carries the bulk size, never one event per row.
     errors = []
     linked = target_ids.count do |target_id|
-      target_issue = current_team.issues.find_by(id: target_id)
+      target_issue = current_team.reachable_issues.find_by(id: target_id)
       next false unless target_issue
 
       dependency = IssueDependencies::Link.call(issue: @issue, target: target_issue, direction: direction)
@@ -77,7 +77,7 @@ class IssueDependenciesController < ApplicationController
     # Any existing link, of any kind, rules the pair out (IssueDependency#not_already_linked).
     exclude_ids = [@issue.id] + @issue.outgoing_links.pluck(:blocked_issue_id) +
                   @issue.incoming_links.pluck(:blocking_issue_id)
-    candidates = current_team.issues.not_archived.not_completed
+    candidates = current_team.reachable_issues.not_archived.not_completed
                              .where(canceled_at: nil)
                              .where.not(id: exclude_ids)
                              .matching_search(query)

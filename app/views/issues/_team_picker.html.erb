@@ -5,7 +5,9 @@
     controller - the host Stimulus controller identifier ("issue-sidebar" or "issue-form")
   Moving renumbers the issue under the destination team, so each option does a
   full PATCH to issues#move and breaks out of any Turbo frame.
+  Renders nothing for members of only a project's team: moves need home-team membership.
 %>
+<% if issue.home_team_member?(Current.user) %>
 <% other_teams = user_teams.reject { |team| team == issue.team } %>
 <div class="relative">
   <button type="button"
@@ -30,3 +32,4 @@
     <% end %>
   </div>
 </div>
+<% end %>
