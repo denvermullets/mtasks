@@ -19,7 +19,7 @@ module Api
       private
 
       def team_comments
-        Comment.where(issue_id: current_team.issues.select(:id))
+        Comment.where(issue_id: current_team.reachable_issues.select(:id))
                .or(Comment.where(project_id: current_team.projects.select(:id)))
                .includes(:user)
       end

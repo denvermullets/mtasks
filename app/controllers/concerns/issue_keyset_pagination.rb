@@ -23,7 +23,7 @@ module IssueKeysetPagination
 
     scope = scope.reorder(updated_at: :asc, id: :asc)
     if params.key?(:after_id)
-      cursor = current_team.issues.find_by(id: params[:after_id])
+      cursor = current_team.reachable_issues.find_by(id: params[:after_id])
       return render_validation_message('after_id must be an issue id in this team') unless cursor
 
       scope = scope.where('(issues.updated_at, issues.id) > (?, ?)', cursor.updated_at, cursor.id)

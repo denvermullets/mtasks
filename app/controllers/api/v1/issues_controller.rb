@@ -112,8 +112,17 @@ module Api
         [issue, issue&.project&.team]
       end
 
+      # A project_id that belongs to the current team lists every issue in that project, including
+      # other teams' cross-team issues. Any other project_id keeps the list team-only.
+      def issue_list_base
+        pid = params[:project_id]
+        return current_team.issues unless pid.present? && current_team.projects.exists?(id: pid)
+
+        Issue.where(team_id: current_team.id).or(Issue.where(project_id: pid))
+      end
+
       def index_base_scope
-        base = current_team.issues
+        base = issue_list_base
         base = base.not_archived unless ActiveModel::Type::Boolean.new.cast(params[:include_archived]) == true
         base.includes(:lane, { project: :team }, :labels, :assignee, :creator)
       end
