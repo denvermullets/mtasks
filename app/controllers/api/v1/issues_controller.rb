@@ -15,15 +15,12 @@ module Api
 
       def by_identifier
         team_identifier, number_str = params[:identifier].split('-', 2)
-        team = accessible_teams.find_by(identifier: team_identifier)
-        return render_not_found unless team
+        issue, team = resolve_identifier(team_identifier, number_str.to_i)
+        return render_not_found unless issue
 
         # This route resolves its own tenant rather than going through set_current_team; assigning
         # it here is what lets the read event be attributed instead of silently dropped.
         @current_team = team
-
-        issue = team.issues.find_by(team_number: number_str.to_i)
-        return render_not_found unless issue
 
         render json: IssueSerializer.new(issue, detailed: true).as_json
       end
@@ -103,6 +100,17 @@ module Api
       end
 
       private
+
+      # Direct hit through an accessible team first; otherwise a cross-team issue resolves through
+      # the accessible team that owns its project. Returns [issue, team] or nil.
+      def resolve_identifier(team_identifier, number)
+        team = accessible_teams.find_by(identifier: team_identifier)
+        return [team.issues.find_by(team_number: number), team] if team
+
+        issue = Issue.joins(:team, :project).where(teams: { identifier: team_identifier }, team_number: number)
+                     .find_by(projects: { team_id: accessible_teams.select(:id) })
+        [issue, issue&.project&.team]
+      end
 
       def index_base_scope
         base = current_team.issues
