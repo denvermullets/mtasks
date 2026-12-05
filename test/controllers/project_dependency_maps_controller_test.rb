@@ -33,6 +33,23 @@ class ProjectDependencyMapsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [[outside.id, a.id], [a.id, b.id]].sort, edges.map { |e| [e['from_id'], e['to_id']] }.sort
   end
 
+  test "cross-team nodes link to the viewer's team URL, or the home team's when the viewer is in it" do
+    a_team = @workspace.teams.create!(name: 'Alpha Team', identifier: 'ALP')
+    a_lane = a_team.lanes.create!(name: 'Backlog', position: 0)
+    foreign = a_team.issues.create!(title: 'Foreign', lane: a_lane, creator: @user, project: @project)
+    second = a_team.issues.create!(title: 'Second', lane: a_lane, creator: @user, project: @project)
+    own = create_issue('Own')
+    IssueDependency.create!(blocking_issue: foreign, blocked_issue: second, kind: 'blocks')
+
+    get team_project_dependency_map_path(@team, @project)
+    assert_select "#dep_node_#{foreign.id}[href=?]", team_issue_dependency_map_path(@team, foreign)
+
+    a_team.team_memberships.create!(user: @user)
+    get team_project_dependency_map_path(@team, @project)
+    assert_select "#dep_node_#{foreign.id}[href=?]", team_issue_dependency_map_path(a_team, foreign)
+    assert_select "#dep_node_#{own.id}[href=?]", team_issue_dependency_map_path(@team, own)
+  end
+
   test 'shows unlinked issues alongside linked ones' do
     loner = create_issue('Loner')
 

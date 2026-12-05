@@ -37,7 +37,7 @@ module Api
       private
 
       def set_parent
-        @issue = current_team.issues.find_by(id: params[:issue_id]) if params[:issue_id]
+        @issue = current_team.reachable_issues.find_by(id: params[:issue_id]) if params[:issue_id]
         @project = current_team.projects.find_by(id: params[:project_id]) if params[:project_id]
         return if @issue || @project
 

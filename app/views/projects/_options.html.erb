@@ -1,36 +1,81 @@
-<%# Shared project options list: "No project", the team's projects, "New Project".
+<%# Shared project options list: "No project", the team's projects, "Other teams ›", "New Project".
   The one component behind the new-issue form, issue sidebar and card ("Move to project") pickers.
   Locals:
-    team:               team whose projects are listed (and where "New Project" creates)
-    projects:           projects to list
+    team:               the issue's home team (its projects are listed; "New Project" creates here)
+    projects:           home team projects to list
     action:             Stimulus action string for a row click, e.g. "issue-form#selectProject"
     current_project_id: optional, shows a check on the matching row
     searchable:         optional, adds the list/empty-state targets for the picker's search
+  Levels: the first level is "No project", the home projects and "Other teams ›". Drilling in
+  (project-levels controller) swaps it for the teams list, then that team's projects.
 %>
 <%
   current_project_id = local_assigns[:current_project_id].to_i
   searchable = local_assigns.fetch(:searchable, false)
+  other_teams = other_team_projects(team)
+  pinned = Project.includes(:team).find_by(id: current_project_id) if current_project_id.positive?
+  pinned = nil if pinned && pinned.team_id == team.id
+  back_class = "w-full text-left px-3 py-2 text-sm text-gray-400 hover:bg-hover-highlight transition-colors cursor-pointer"
   row_class = "project-option w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer flex items-center gap-2"
 %>
-<div data-project-options>
+<div data-project-options data-controller="project-levels">
   <div <%= 'data-project-picker-target=projectList' if searchable %> class="<%= 'max-h-96 overflow-y-auto' if searchable %>">
-    <button type="button"
-            data-action="click-><%= action %>"
-            data-project-id
-            data-project-name="No project"
-            class="<%= row_class %>">
-      <span class="w-4 text-accent <%= 'invisible' unless current_project_id.zero? %>" data-project-check>✓</span>
-      <span class="text-gray-500">No project</span>
-    </button>
-    <% projects.each do |project| %>
+    <div data-project-level="root">
       <button type="button"
               data-action="click-><%= action %>"
-              data-project-id="<%= project.id %>"
-              data-project-name="<%= project.name %>"
+              data-project-id
+              data-project-name="No project"
               class="<%= row_class %>">
-        <span class="w-4 text-accent <%= 'invisible' unless project.id == current_project_id %>" data-project-check>✓</span>
-        <span><%= project.name %></span>
+        <span class="w-4 text-accent <%= 'invisible' unless current_project_id.zero? %>" data-project-check>✓</span>
+        <span class="text-gray-500">No project</span>
       </button>
+      <% if other_teams.any? %>
+        <div data-project-pinned>
+          <% if pinned %>
+            <%= render "projects/option_row", project: pinned, home_team: team, action: action,
+                       current_project_id: current_project_id, row_class: row_class %>
+          <% end %>
+        </div>
+      <% end %>
+      <% projects.each do |project| %>
+        <%= render "projects/option_row", project: project, home_team: team, action: action,
+                   current_project_id: current_project_id, row_class: row_class %>
+      <% end %>
+      <% if other_teams.any? %>
+        <button type="button"
+                data-action="click->project-levels#open"
+                data-project-levels-open="teams"
+                class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer flex items-center justify-between border-t border-stroke">
+          <span>Other teams</span>
+          <span class="text-gray-500">›</span>
+        </button>
+      <% end %>
+    </div>
+    <% if other_teams.any? %>
+      <div data-project-level="teams" class="hidden">
+        <button type="button" data-action="click->project-levels#open" data-project-levels-open="root"
+                class="<%= back_class %>">‹ Back</button>
+        <% other_teams.each do |other_team, _| %>
+          <button type="button"
+                  data-action="click->project-levels#open"
+                  data-project-levels-open="team-<%= other_team.id %>"
+                  data-project-name="<%= other_team.identifier %> · <%= other_team.name %>"
+                  class="level-option w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer flex items-center justify-between">
+            <span><%= other_team.identifier %> · <%= other_team.name %></span>
+            <span class="text-gray-500">›</span>
+          </button>
+        <% end %>
+      </div>
+      <% other_teams.each do |other_team, other_projects| %>
+        <div data-project-level="team-<%= other_team.id %>" class="hidden">
+          <button type="button" data-action="click->project-levels#open" data-project-levels-open="teams"
+                  class="<%= back_class %>">‹ Back</button>
+          <% other_projects.each do |project| %>
+            <%= render "projects/option_row", project: project, home_team: team, action: action,
+                       current_project_id: current_project_id, row_class: row_class %>
+          <% end %>
+        </div>
+      <% end %>
     <% end %>
     <% if searchable %>
       <div data-project-picker-target="emptyState" class="<%= 'hidden ' if projects.any? %>px-3 py-8 text-center text-sm text-gray-500">
@@ -38,7 +83,7 @@
       </div>
     <% end %>
   </div>
-  <div class="border-t border-stroke">
+  <div class="border-t border-stroke" data-project-levels-root-only>
     <%= link_to new_team_project_path(team),
         class: "flex items-center gap-2 w-full text-left px-3 py-2 text-sm text-accent hover:bg-hover-highlight transition-colors cursor-pointer",
         data: { turbo_frame: "_top" } do %>

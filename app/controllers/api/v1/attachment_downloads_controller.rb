@@ -18,25 +18,32 @@ module Api
       private
 
       def accessible?(attachment)
-        team_id = owning_team_id(attachment)
-        team_id.present? && accessible_teams.exists?(id: team_id)
+        accessible_teams.exists?(id: owning_team_ids(attachment))
       end
 
       # Issues, projects and comments are the only attachable records; anything else resolves to
       # nil and so to 404. A comment belongs to exactly one of an issue or a project.
-      def owning_team_id(attachment)
+      def owning_team_ids(attachment)
         case attachment.record_type
-        when 'Issue' then Issue.where(id: attachment.record_id).pick(:team_id)
-        when 'Project' then Project.where(id: attachment.record_id).pick(:team_id)
-        when 'Comment' then comment_team_id(attachment.record_id)
+        when 'Issue' then issue_team_ids(attachment.record_id)
+        when 'Project' then Project.where(id: attachment.record_id).pluck(:team_id)
+        when 'Comment' then comment_team_ids(attachment.record_id)
+        else []
         end
       end
 
-      def comment_team_id(comment_id)
-        issue_id, project_id = Comment.where(id: comment_id).pick(:issue_id, :project_id)
-        return Issue.where(id: issue_id).pick(:team_id) if issue_id
+      # An issue is open to its own team and to the team that owns its project.
+      def issue_team_ids(issue_id)
+        team_id, project_team_id = Issue.where(id: issue_id).left_joins(:project)
+                                        .pick('issues.team_id', 'projects.team_id')
+        [team_id, project_team_id].compact
+      end
 
-        Project.where(id: project_id).pick(:team_id) if project_id
+      def comment_team_ids(comment_id)
+        issue_id, project_id = Comment.where(id: comment_id).pick(:issue_id, :project_id)
+        return issue_team_ids(issue_id) if issue_id
+
+        project_id ? Project.where(id: project_id).pluck(:team_id) : []
       end
 
       def render_not_found

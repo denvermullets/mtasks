@@ -26,6 +26,38 @@ module ProjectsHelper
     team_issue_path(project_team, issue) if team_ids.include?(project_team.id)
   end
 
+  # Projects on the viewer's other non-archived teams, for the picker's "Other teams ›" drill-in:
+  # [[team, projects], ...] ordered by team name, teams without projects left out.
+  def other_team_projects(home_team)
+    return [] unless Current.user
+
+    scope = Current.user.eligible_projects.includes(:team).order(:name)
+    scope = scope.where.not(team_id: home_team.id) if home_team
+    scope.group_by(&:team).sort_by { |team, _| team.name.downcase }
+  end
+
+  # A project on another team than the issue's home team.
+  def cross_team_project?(project, home_team)
+    project.present? && home_team.present? && project.team_id != home_team.id
+  end
+
+  # Where a cross-team project chip links: the project page, but only for members of the project's
+  # team. Everyone else (and same-team chips) gets nil and renders plain text.
+  def project_chip_href(project, home_team, user = Current.user)
+    return unless cross_team_project?(project, home_team)
+    return unless user&.team_memberships&.exists?(team_id: project.team_id)
+
+    team_project_path(project.team, project)
+  end
+
+  # Tooltip for a cross-team chip the viewer can't open.
+  def project_chip_title(project, home_team, user = Current.user)
+    return unless cross_team_project?(project, home_team)
+    return if project_chip_href(project, home_team, user)
+
+    "Project of #{project.team.name}. Only members of that team can open it."
+  end
+
   def render_project_health(project)
     health_tag(*project_health_state(project))
   end

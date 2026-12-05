@@ -90,12 +90,40 @@ module Api
         assert_equal [label.id], json['label_ids']
       end
 
+      test 'a member of A and B can save a template on A targeting a B project' do
+        team_b = @workspace.teams.create!(name: 'Team B', identifier: 'TMB')
+        team_b.team_memberships.create!(user: @user)
+        project_b = team_b.projects.create!(name: 'B project')
+
+        post api_v1_team_recurring_issues_path(@team), params: create_body(project_id: project_b.id), headers: @headers
+        assert_response :created
+        assert_equal project_b.id, RecurringIssue.find(JSON.parse(response.body)['id']).project_id
+
+        patch api_v1_team_recurring_issue_path(@team, @recurring),
+              params: { recurring_issue: { project_id: project_b.id } }.to_json, headers: @headers
+        assert_response :success
+        assert_equal project_b.id, @recurring.reload.project_id
+      end
+
+      test 'a member of A only gets the shared 422 for a B project' do
+        team_b = @workspace.teams.create!(name: 'Team B', identifier: 'TMB')
+        project_b = team_b.projects.create!(name: 'B project')
+
+        assert_no_difference 'RecurringIssue.count' do
+          post api_v1_team_recurring_issues_path(@team), params: create_body(project_id: project_b.id),
+                                                         headers: @headers
+        end
+        assert_response :unprocessable_entity
+        assert_includes JSON.parse(response.body)['errors'], 'project_id is not a project you can use'
+      end
+
       test 'create rejects references from another team' do
         other = @workspace.teams.create!(name: 'Other', identifier: 'OTH')
         other.team_memberships.create!(user: @user)
+        stranger = @workspace.teams.create!(name: 'Stranger', identifier: 'STR')
         foreign = {
           lane_id: other.lanes.first&.id || other.lanes.create!(name: 'L', position: 1).id,
-          project_id: other.projects.create!(name: 'P').id,
+          project_id: stranger.projects.create!(name: 'P').id,
           assignee_id: User.create!(name: 'X', email: 'x_rec@example.com', password: 'password').id,
           label_ids: [other.labels.create!(name: 'l', color: '#000000').id]
         }
@@ -152,7 +180,6 @@ module Api
 
       test 'update rejects references from another team' do
         other = @workspace.teams.create!(name: 'Other', identifier: 'OTH')
-        other.team_memberships.create!(user: @user)
 
         patch api_v1_team_recurring_issue_path(@team, @recurring),
               params: { recurring_issue: { project_id: other.projects.create!(name: 'P').id } }.to_json,

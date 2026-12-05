@@ -1,7 +1,7 @@
 <%# locals: (issue:, today:) %>
 <% due = dashboard_due_label(issue, today) %>
 <% due_class = due&.fetch(:overdue) ? 'text-red-400' : 'text-gray-400' %>
-<%= link_to team_issue_path(issue.team, issue),
+<%= link_to team_issue_path(dashboard_issue_team(issue), issue),
     id: dom_id(issue, :dashboard_row),
     data: { turbo_frame: "_top" },
     class: "block hover:bg-hover-highlight transition-colors cursor-pointer" do %>

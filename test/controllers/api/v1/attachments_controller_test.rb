@@ -4,6 +4,7 @@ module Api
   module V1
     class AttachmentsControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'Att User', email: "att_#{SecureRandom.hex(4)}@example.com", password: 'password')
         @workspace = Workspace.create!(name: 'Att WS', owner: @user)
         @team = @workspace.teams.create!(name: 'Att Team', identifier: 'ATT')
@@ -116,6 +117,17 @@ module Api
 
         attach([signed_id], issue: foreign)
 
+        assert_response :not_found
+      end
+
+      test 'B-scoped token attaches to a cross-team issue, 404 on the A route' do
+        blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('x'), filename: 'x.txt',
+                                                      content_type: 'text/plain')
+        post api_v1_team_issue_attachments_path(@xt_team_b, @xt_issue),
+             params: { signed_ids: [blob.signed_id] }.to_json, headers: @xt_bob_headers
+        assert_response :success
+        post api_v1_team_issue_attachments_path(@xt_team_a, @xt_issue),
+             params: { signed_ids: [blob.signed_id] }.to_json, headers: @xt_bob_headers
         assert_response :not_found
       end
     end

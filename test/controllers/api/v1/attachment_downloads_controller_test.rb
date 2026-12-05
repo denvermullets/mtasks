@@ -4,6 +4,7 @@ module Api
   module V1
     class AttachmentDownloadsControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'Dl User', email: "dl_#{SecureRandom.hex(4)}@example.com", password: 'password')
         @workspace = Workspace.create!(name: 'Dl WS', owner: @user)
         @team = @workspace.teams.create!(name: 'Dl Team', identifier: 'DLT')
@@ -99,6 +100,26 @@ module Api
 
         download(attachment)
 
+        assert_response :not_found
+      end
+
+      test 'B-scoped token downloads a cross-team issue file and a file on its comment' do
+        file = attach_to(@xt_issue)
+        comment = @xt_issue.comments.create!(user: @xt_alice, body: 'c')
+        comment.files.attach(io: StringIO.new('hi'), filename: 'c.txt', content_type: 'text/plain')
+
+        download(file, headers: @xt_bob_headers)
+        assert_response :redirect
+        download(comment.files_attachments.last, headers: @xt_bob_headers)
+        assert_response :redirect
+
+        xt_remove_from_project_b
+        download(file, headers: @xt_bob_headers)
+        assert_response :not_found
+      end
+
+      test 'B-scoped token cannot download files on plain A issues' do
+        download(attach_to(@xt_other), headers: @xt_bob_headers)
         assert_response :not_found
       end
     end
