@@ -74,6 +74,7 @@ class IssuesController < ApplicationController
 
     @issue.assign_attributes_touching_labels(issue_params.except(:files))
     @issue.apply_lane_timestamps!
+    IssueAssigneeDrop.call(@issue)
 
     if @issue.save
       attach_new_files(@issue, issue_params[:files])
