@@ -70,6 +70,8 @@ class IssuesController < ApplicationController
 
   def update
     load_form_collections
+    return render_invalid_references unless form_references_valid?(@issue, issue_params)
+
     @issue.assign_attributes_touching_labels(issue_params.except(:files))
     @issue.apply_lane_timestamps!
 
@@ -129,6 +131,11 @@ class IssuesController < ApplicationController
     return if (@issue.creator == Current.user || team_admin?(@issue.team)) && action_name.in?(%w[edit destroy])
 
     redirect_to team_issue_path(@issue.team, @issue), alert: 'You do not have permission to modify this issue.'
+  end
+
+  # Lanes and labels must come from the home team; the assignee from home team plus project's team.
+  def render_invalid_references
+    render :edit, status: :unprocessable_entity
   end
 
   def redirect_after_create
