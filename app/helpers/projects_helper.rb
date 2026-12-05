@@ -15,6 +15,17 @@ module ProjectsHelper
     "#{project.team.identifier} · #{project.name}"
   end
 
+  # Where a row for `issue` (listed under a project owned by `project_team`) should link for `viewer`:
+  # the home-team URL for home-team members, otherwise the project team's URL (the issue opens through
+  # the reachable-issue lookup), otherwise nil (the viewer can't open it; render a muted row).
+  # Shared by the project page and the project dependency map.
+  def project_row_issue_path(issue, viewer:, project_team:)
+    team_ids = viewer.teams.load.map(&:id)
+    return team_issue_path(issue.team, issue) if team_ids.include?(issue.team_id)
+
+    team_issue_path(project_team, issue) if team_ids.include?(project_team.id)
+  end
+
   def render_project_health(project)
     health_tag(*project_health_state(project))
   end

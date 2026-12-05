@@ -8,12 +8,8 @@
            data-current-label-ids="<%= issue.labels.map(&:id).to_json %>"
            data-issue-identifier="<%= issue.identifier %>"
            data-issue-title="<%= issue.title.truncate(30) %>">
-        <%= link_to team_issue_path(team, issue),
-            data: {
-              turbo_frame: "_top",
-              action: "mouseenter->issue-card#mouseEnter mouseleave->issue-card#mouseLeave"
-            },
-            class: "flex items-center gap-4 px-3 py-2.5 rounded-md hover:bg-hover-highlight transition-colors" do %>
+        <% row_path = project_row_issue_path(issue, viewer: Current.user, project_team: team) %>
+        <% row_body = capture do %>
           <span class="font-mono text-xs text-gray-500 w-20 shrink-0 inline-flex items-center gap-1.5">
             <%= issue.identifier %>
             <% if issue.blocking_dependencies.any? || issue.blocked_dependencies.any? %>
@@ -42,6 +38,21 @@
           <% if issue.assignee %>
             <span class="text-xs text-gray-400"><%= issue.assignee.name %></span>
           <% end %>
+        <% end %>
+        <% if row_path %>
+          <%= link_to row_path,
+              data: {
+                turbo_frame: "_top",
+                action: "mouseenter->issue-card#mouseEnter mouseleave->issue-card#mouseLeave"
+              },
+              class: "flex items-center gap-4 px-3 py-2.5 rounded-md hover:bg-hover-highlight transition-colors cursor-pointer" do %>
+            <%= row_body %>
+          <% end %>
+        <% else %>
+          <div class="flex items-center gap-4 px-3 py-2.5 rounded-md text-gray-600 opacity-60 cursor-default"
+               title="In <%= issue.team.name %>. Join that team to open it.">
+            <%= row_body %>
+          </div>
         <% end %>
 
         <%# Lane/Label pickers are rendered once on the project show page as shared
