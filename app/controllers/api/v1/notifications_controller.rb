@@ -40,7 +40,7 @@ module Api
         before = parse_before
         return if performed?
 
-        marked = (team ? inbox.where(issues: { team_id: team.id }) : inbox).mark_all_read!(before: before)
+        marked = (team ? inbox_for(Team.where(id: team.id)) : inbox).mark_all_read!(before: before)
         track_api_feature('notification', 'read_all', team: team, count: marked) if marked.positive?
         set_server_time_header
         render json: { marked: marked, unread_count: inbox.unread.count }
@@ -73,8 +73,16 @@ module Api
 
       # Notifications belong to a user, but the scoping unit is the issue's team, so a team-scoped
       # token only ever sees (and counts) the teams it was issued for.
+      # An issue counts for a team when it is the team's own or sits in one of the team's projects.
       def inbox
-        current_user.notifications.joins(:issue).where(issues: { team_id: accessible_teams.select(:id) })
+        inbox_for(accessible_teams)
+      end
+
+      def inbox_for(teams)
+        team_ids = teams.select(:id)
+        project_ids = Project.where(team_id: team_ids).select(:id)
+        reachable = Issue.where(team_id: team_ids).or(Issue.where(project_id: project_ids))
+        current_user.notifications.joins(:issue).where(issue_id: reachable.select(:id))
       end
 
       def filtered(scope, since)
