@@ -59,10 +59,14 @@ class Team < ApplicationRecord
     issue_counter
   end
 
-  def archive!
+  # Archives the team and its own issues. Archiving a team that owns projects also pulls those projects
+  # off other teams' live issues and recurring templates (each issue gets a normal history entry
+  # authored by `actor`; no notifications). Archiving a home team leaves its issues' project links alone.
+  def archive!(actor = nil)
     now = Time.current
     transaction do
       update!(archived_at: now)
+      clear_foreign_project_links(actor)
       issues.not_archived.update_all(archived_at: now, updated_at: now)
     end
   end
@@ -83,6 +87,18 @@ class Team < ApplicationRecord
   end
 
   private
+
+  def clear_foreign_project_links(actor)
+    project_ids = projects.select(:id)
+    PaperTrail.request(whodunnit: actor&.id&.to_s) do
+      Issue.not_archived.where(project_id: project_ids).where.not(team_id: id).find_each do |issue|
+        issue.project = nil
+        IssueAssigneeDrop.call(issue)
+        issue.save!
+      end
+    end
+    RecurringIssue.where(project_id: project_ids).where.not(team_id: id).update_all(project_id: nil)
+  end
 
   def upcase_identifier
     self.identifier = identifier&.upcase
