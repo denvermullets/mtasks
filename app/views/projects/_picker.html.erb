@@ -18,6 +18,7 @@
      data-project-picker-team-id-value="<%= team_id %>"
      data-project-picker-context-value="<%= context %>"
      data-project-picker-current-project-value="<%= current_project_id %>"
+     data-action="project-levels:changed->project-picker#levelChanged"
      <%= 'data-shared-picker="project"'.html_safe if shared %>
      class="hidden fixed z-50 w-80 bg-context-foreground border-2 border-stroke rounded-md shadow-2xl"
      data-project-picker-target="picker">
