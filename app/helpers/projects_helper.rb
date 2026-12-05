@@ -5,6 +5,16 @@ module ProjectsHelper
     'paused' => %w[text-orange-400 Paused]
   }.freeze
 
+  # Label for a project as seen from an issue's home team: projects on another
+  # team read "KEY · Name" (the project's team identifier), home-team projects
+  # just the name.
+  def project_label(project, home_team)
+    return if project.nil?
+    return project.name if home_team.nil? || project.team_id == home_team.id
+
+    "#{project.team.identifier} · #{project.name}"
+  end
+
   def render_project_health(project)
     health_tag(*project_health_state(project))
   end
