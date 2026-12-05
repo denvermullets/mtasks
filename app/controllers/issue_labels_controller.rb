@@ -6,7 +6,7 @@ class IssueLabelsController < ApplicationController
   before_action :load_form_collections, only: %i[create destroy]
 
   def create
-    label = current_team.labels.find(params[:label_id])
+    label = @issue.team.labels.find(params[:label_id])
     issue_label = @issue.issue_labels.build(label: label)
 
     if issue_label.save

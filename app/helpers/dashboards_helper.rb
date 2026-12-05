@@ -16,6 +16,15 @@ module DashboardsHelper
   # Header picker params a tab / Mine-only link carries over unchanged.
   KEPT_VIEW_PARAMS = %w[q team sort assignee label status].freeze
 
+  # A cross-team issue opens at its home team's URL when the viewer is in that team, otherwise
+  # at its project's team (same as the project page), which they are always in.
+  def dashboard_issue_team(issue)
+    @dashboard_member_team_ids ||= Current.user.teams.pluck(:id)
+    return issue.team if issue.project.nil? || @dashboard_member_team_ids.include?(issue.team_id)
+
+    issue.project.team
+  end
+
   # Tailwind background class for the row's priority dot; colors match IconHelper#render_priority_icon.
   # Lives here rather than IssuesHelper only because that module is at its length limit.
   PRIORITY_DOT_CLASSES = {
