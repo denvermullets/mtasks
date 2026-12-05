@@ -54,6 +54,15 @@ module Api
 
       private
 
+      # Templates keep the team-only project check until JAIT-377 moves them onto eligible_projects.
+      def eligible_projects
+        current_team.projects
+      end
+
+      def foreign_reference_message(key)
+        "#{key} does not belong to this team"
+      end
+
       def set_recurring_issue
         @recurring_issue = current_team.recurring_issues.find(params[:id])
       rescue ActiveRecord::RecordNotFound

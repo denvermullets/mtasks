@@ -74,14 +74,28 @@ module Api
 
       def team_reference_scopes
         {
-          'lane_id' => current_team.lanes, 'project_id' => current_team.projects,
+          'lane_id' => current_team.lanes, 'project_id' => eligible_projects,
           'parent_issue_id' => current_team.issues, 'label_ids' => current_team.labels,
           'assignee_id' => current_team.users, 'lead_id' => current_team.users
         }
       end
 
+      # The project-eligibility rule: a project is usable when the acting user belongs to its team
+      # and, for a team-scoped token, the token's scope includes that team. accessible_teams already
+      # encodes both. A project may be on a team other than the issue's home team.
+      def eligible_projects
+        Project.where(team_id: accessible_teams.select(:id))
+      end
+
+      # One message for every rejection so a scoped token learns nothing about teams it can't see.
+      def foreign_reference_message(key)
+        return 'project_id is not a project you can use' if key == 'project_id'
+
+        "#{key} does not belong to this team"
+      end
+
       def render_foreign_team_references(keys)
-        render json: { error: 'Unprocessable Entity', errors: keys.map { |k| "#{k} does not belong to this team" } },
+        render json: { error: 'Unprocessable Entity', errors: keys.map { |k| foreign_reference_message(k) } },
                status: :unprocessable_entity
       end
 
