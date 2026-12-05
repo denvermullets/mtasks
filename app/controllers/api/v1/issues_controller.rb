@@ -113,9 +113,15 @@ module Api
       end
 
       def set_issue
-        @issue = current_team.issues.find(params[:id])
+        @issue = issue_scope.find(params[:id])
       rescue ActiveRecord::RecordNotFound
         render_not_found
+      end
+
+      # Showing reaches cross-team issues through the project's team; writes stay on the team's own
+      # issues until the write routes open up.
+      def issue_scope
+        action_name == 'show' ? current_team.reachable_issues : current_team.issues
       end
 
       def updated_since_scope(scope)

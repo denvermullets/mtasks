@@ -10,7 +10,7 @@ module Api
       before_action :set_current_team
 
       def show
-        issue = current_team.issues.find_by(id: params[:issue_id])
+        issue = current_team.reachable_issues.find_by(id: params[:issue_id])
         return render json: { error: 'Not Found', message: 'Issue not found' }, status: :not_found unless issue
 
         max_depth = params.fetch(:max_depth, IssueHierarchyQuery::MAX_DEPTH)

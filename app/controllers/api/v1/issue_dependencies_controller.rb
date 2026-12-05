@@ -49,9 +49,15 @@ module Api
       private
 
       def set_issue
-        @issue = current_team.issues.find(params[:issue_id])
+        @issue = issue_scope.find(params[:issue_id])
       rescue ActiveRecord::RecordNotFound
         render json: { error: 'Not Found', message: 'Issue not found' }, status: :not_found
+      end
+
+      # Reading reaches cross-team issues through the project's team; linking and unlinking stay on
+      # the team's own issues until the write routes open up.
+      def issue_scope
+        action_name == 'index' ? current_team.reachable_issues : current_team.issues
       end
 
       def serialize_dependency(dep)

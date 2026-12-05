@@ -90,7 +90,7 @@ module Api
       end
 
       def set_issue
-        @issue = current_team.issues.find(params[:issue_id])
+        @issue = current_team.reachable_issues.find(params[:issue_id])
       rescue ActiveRecord::RecordNotFound
         render json: { error: 'Not Found', message: 'Issue not found' }, status: :not_found
       end
