@@ -4,6 +4,7 @@ module Api
   module V1
     class IssueDependenciesControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'API User', email: 'api_deps@example.com', password: 'password')
         @workspace = Workspace.create!(name: 'API Workspace', owner: @user)
         @team = @workspace.teams.create!(name: 'API Team', identifier: 'APD')
@@ -222,6 +223,18 @@ module Api
         assert_equal([[issue_c.id, 'duplicates']], json['duplicates'].map { |d| [d['id'], d['direction']] })
         assert_empty json['blocking_issues']
         assert_empty json['blocked_issues']
+      end
+
+      test 'B-scoped token lists dependencies of a cross-team issue' do
+        get api_v1_team_issue_issue_dependencies_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :success
+        get api_v1_team_issue_issue_dependencies_path(@xt_team_a, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
+        get api_v1_team_issue_issue_dependencies_path(@xt_team_b, @xt_other), headers: @xt_bob_headers
+        assert_response :not_found
+        xt_remove_from_project_b
+        get api_v1_team_issue_issue_dependencies_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
       end
     end
   end

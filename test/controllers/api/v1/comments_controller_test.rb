@@ -4,6 +4,7 @@ module Api
   module V1
     class CommentsControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'API User', email: 'api_comments@example.com', password: 'password')
         @workspace = Workspace.create!(name: 'API Workspace', owner: @user)
         @team = @workspace.teams.create!(name: 'API Team', identifier: 'APC')
@@ -277,6 +278,27 @@ module Api
 
         assert_response :not_found
         assert Comment.exists?(comment.id)
+      end
+
+      test 'B-scoped token lists and creates comments on a cross-team issue' do
+        get api_v1_team_issue_comments_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :success
+
+        assert_difference -> { @xt_issue.comments.count }, 1 do
+          post api_v1_team_issue_comments_path(@xt_team_b, @xt_issue),
+               params: { comment: { body: 'From Bob' } }.to_json, headers: @xt_bob_headers
+        end
+        assert_response :created
+      end
+
+      test 'cross-team comments 404 on A routes, plain A issues, and after leaving B project' do
+        get api_v1_team_issue_comments_path(@xt_team_a, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
+        get api_v1_team_issue_comments_path(@xt_team_b, @xt_other), headers: @xt_bob_headers
+        assert_response :not_found
+        xt_remove_from_project_b
+        get api_v1_team_issue_comments_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
       end
     end
   end

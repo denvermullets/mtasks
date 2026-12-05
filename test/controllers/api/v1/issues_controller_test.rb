@@ -4,6 +4,7 @@ module Api
   module V1
     class IssuesControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'API User', email: 'api_issues@example.com', password: 'password')
         @workspace = Workspace.create!(name: 'API Workspace', owner: @user)
         @team = @workspace.teams.create!(name: 'API Team', identifier: 'APT')
@@ -669,6 +670,28 @@ module Api
         patch api_v1_team_issue_path(@team, @issue), params: { lane_id: other_lane.id }.to_json, headers: @headers
         assert_response :unprocessable_entity
         assert_includes JSON.parse(response.body)['errors'], 'lane_id does not belong to this team'
+      end
+
+      test 'B-scoped token shows a cross-team issue at its own team route' do
+        get api_v1_team_issue_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+
+        assert_response :success
+        assert_equal @xt_issue.id, response.parsed_body['id']
+      end
+
+      test 'B-scoped token gets 404 on A routes, plain A issues, and after the issue leaves B project' do
+        get api_v1_team_issue_path(@xt_team_a, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
+        get api_v1_team_issue_path(@xt_team_b, @xt_other), headers: @xt_bob_headers
+        assert_response :not_found
+        xt_remove_from_project_b
+        get api_v1_team_issue_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
+      end
+
+      test 'B-scoped token cannot update a cross-team issue (writes are a separate ticket)' do
+        patch api_v1_team_issue_path(@xt_team_b, @xt_issue), params: { title: 'x' }.to_json, headers: @xt_bob_headers
+        assert_response :not_found
       end
     end
   end

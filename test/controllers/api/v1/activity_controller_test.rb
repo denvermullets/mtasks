@@ -4,6 +4,7 @@ module Api
   module V1
     class ActivityControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'API User', email: 'api_activity@example.com', password: 'password')
         @workspace = Workspace.create!(name: 'API Workspace', owner: @user)
         @team = @workspace.teams.create!(name: 'API Team', identifier: 'APA')
@@ -193,6 +194,18 @@ module Api
         issue = other_team.issues.create!(title: 'Elsewhere', lane: lane, creator: @user)
 
         get api_v1_team_issue_activity_path(@team, issue), headers: @headers
+        assert_response :not_found
+      end
+
+      test 'B-scoped token reads activity of a cross-team issue' do
+        get api_v1_team_issue_activity_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :success
+        get api_v1_team_issue_activity_path(@xt_team_a, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
+        get api_v1_team_issue_activity_path(@xt_team_b, @xt_other), headers: @xt_bob_headers
+        assert_response :not_found
+        xt_remove_from_project_b
+        get api_v1_team_issue_activity_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
         assert_response :not_found
       end
     end
