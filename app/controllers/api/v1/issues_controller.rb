@@ -104,7 +104,7 @@ module Api
       def index_base_scope
         base = current_team.issues
         base = base.not_archived unless ActiveModel::Type::Boolean.new.cast(params[:include_archived]) == true
-        base.includes(:lane, :project, :labels, :assignee, :creator)
+        base.includes(:lane, { project: :team }, :labels, :assignee, :creator)
       end
 
       def render_validation_message(message)
