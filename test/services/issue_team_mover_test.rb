@@ -39,8 +39,14 @@ class IssueTeamMoverTest < ActiveSupport::TestCase
 
     @issue.reload
     assert_equal target_backlog, @issue.lane
-    assert_nil @issue.project
     assert_empty @issue.labels
+  end
+
+  test 'keeps a same-team project when the mover belongs to the project team' do
+    assert IssueTeamMover.call(issue: @issue, target_team: @target, user: @user).success?
+
+    assert_equal @project, @issue.reload.project
+    assert_equal @target, @issue.team
   end
 
   test 'falls back to first lane when no name match exists' do
@@ -61,7 +67,7 @@ class IssueTeamMoverTest < ActiveSupport::TestCase
   test 'clears assignee when they are not a member of the target team' do
     other = User.create!(name: 'Other', email: 'other@example.com', password: 'password')
     @source.team_memberships.create!(user: other)
-    @issue.update!(assignee: other)
+    @issue.update!(assignee: other, project: nil)
 
     assert IssueTeamMover.call(issue: @issue, target_team: @target, user: @user).success?
 
@@ -106,5 +112,85 @@ class IssueTeamMoverTest < ActiveSupport::TestCase
 
     assert_not mover.success?
     assert mover.error.present?
+  end
+
+  def cross_team_setup
+    @carol = User.create!(name: 'Carol', email: 'carol@example.com', password: 'password')
+    @team_b = @workspace.teams.create!(name: 'Bteam', identifier: 'BBB')
+    @team_b.team_memberships.create!(user: @carol)
+    @team_b.team_memberships.create!(user: @user)
+    @team_c = @workspace.teams.create!(name: 'Cteam', identifier: 'CCC')
+    @project_b = @team_b.projects.create!(name: 'B Project')
+    @source.team_memberships.create!(user: @carol)
+    @team_c.team_memberships.create!(user: @carol)
+    @issue.update!(project: @project_b, assignee: nil)
+  end
+
+  test 'keeps a cross-team project when the mover belongs to the project team' do
+    cross_team_setup
+
+    assert IssueTeamMover.call(issue: @issue, target_team: @team_c, user: @carol).success?
+
+    assert_equal @project_b, @issue.reload.project
+    assert_equal @team_c, @issue.team
+  end
+
+  test 'clears a cross-team project when the mover is not in the project team' do
+    cross_team_setup
+    @team_b.team_memberships.find_by(user: @carol).destroy
+
+    assert IssueTeamMover.call(issue: @issue, target_team: @team_c, user: @carol).success?
+
+    assert_nil @issue.reload.project
+  end
+
+  test 'moving into the project team keeps the project and it stops being cross-team' do
+    cross_team_setup
+
+    assert IssueTeamMover.call(issue: @issue, target_team: @team_b, user: @user).success?
+
+    @issue.reload
+    assert_equal @project_b, @issue.project
+    assert_equal @issue.team_id, @issue.project.team_id
+  end
+
+  test 'a clear is recorded in history authored by the mover and drops an assignee who loses access' do
+    cross_team_setup
+    @team_b.team_memberships.find_by(user: @carol).destroy
+    dan = User.create!(name: 'Dan', email: 'dan@example.com', password: 'password')
+    @team_b.team_memberships.create!(user: dan)
+    @issue.update!(assignee: dan)
+
+    mover = PaperTrail.request(whodunnit: @carol.id.to_s) do
+      IssueTeamMover.call(issue: @issue, target_team: @team_c, user: @carol)
+    end
+
+    assert mover.success?
+    version = @issue.reload.versions.last
+    assert_equal @carol.id.to_s, version.whodunnit
+    assert_includes VersionDescriptionService.call(version), 'removed from project'
+    assert_nil @issue.assignee
+  end
+
+  test 'keeps an assignee who is only in the kept project team' do
+    cross_team_setup
+    dan = User.create!(name: 'Dan', email: 'dan@example.com', password: 'password')
+    @team_b.team_memberships.create!(user: dan)
+    @issue.update!(assignee: dan)
+
+    assert IssueTeamMover.call(issue: @issue, target_team: @team_c, user: @carol).success?
+
+    assert_equal dan, @issue.reload.assignee
+  end
+
+  test 'clears_project? is true only when the issue has a project the user is not a member of' do
+    cross_team_setup
+    @team_b.team_memberships.find_by(user: @carol).destroy
+
+    assert IssueTeamMover.clears_project?(@issue, @carol)
+    assert_not IssueTeamMover.clears_project?(@issue, @user)
+    assert_not IssueTeamMover.clears_project?(
+      @source.issues.create!(title: 'x', lane: @source_backlog, creator: @user), @carol
+    )
   end
 end

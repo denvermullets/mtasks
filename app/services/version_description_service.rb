@@ -13,7 +13,7 @@ class VersionDescriptionService < Service
     return describe_dependency if @version.item_type == 'IssueDependency'
     # A team move renumbers the issue and remaps lane/project/etc. as side effects;
     # describe only the move so the timeline isn't cluttered with those mechanical changes.
-    return describe_team_id(*@changes['team_id']) if @changes.key?('team_id')
+    return describe_team_move if @changes.key?('team_id')
 
     descriptions = TRACKED_ATTRIBUTES.filter_map { |attr| describe_attribute(attr) }
     descriptions.empty? ? 'updated the issue' : descriptions.join(', ')
@@ -109,6 +109,14 @@ class VersionDescriptionService < Service
 
   def describe_parent_issue_id(_old_val, _new_val)
     'changed parent issue'
+  end
+
+  def describe_team_move
+    description = describe_team_id(*@changes['team_id'])
+    return description unless @changes.key?('project_id') && @changes['project_id'].last.nil?
+
+    old_name = h(Project.find_by(id: @changes['project_id'].first)&.name || 'Unknown')
+    "#{description}, removed from project <strong>#{old_name}</strong>"
   end
 
   def describe_team_id(old_val, new_val)
