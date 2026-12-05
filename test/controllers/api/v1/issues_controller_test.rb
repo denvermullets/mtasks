@@ -543,6 +543,77 @@ module Api
         assert_match(/circular/, response.body)
         assert_nil @issue.reload.parent_issue_id
       end
+
+      # Cross-team projects: project eligibility
+      def setup_cross_team
+        @team_b = @workspace.teams.create!(name: 'Team B', identifier: 'TMB')
+        @team_b.lanes.create!(name: 'Backlog', position: 0)
+        @project_b = @team_b.projects.create!(name: 'B project')
+        @project_a = @team.projects.create!(name: 'A project')
+        @team_b.team_memberships.create!(user: @user) # @user is "Carol": in A and B
+        @alice = User.create!(name: 'Alice', email: 'alice_xt@example.com', password: 'password')
+        @team.team_memberships.create!(user: @alice)
+      end
+
+      test 'member of both teams can create an issue on A in a B project' do
+        setup_cross_team
+        body = { title: 'X', lane_id: @backlog.id, project_id: @project_b.id }.to_json
+        post api_v1_team_issues_path(@team), params: body, headers: @headers
+        assert_response :created
+        assert_equal @project_b.id, Issue.find(JSON.parse(response.body)['id']).project_id
+      end
+
+      test 'member of both teams can update an A issue into a B project' do
+        setup_cross_team
+        patch api_v1_team_issue_path(@team, @issue), params: { project_id: @project_b.id }.to_json, headers: @headers
+        assert_response :success
+        assert_equal @project_b.id, @issue.reload.project_id
+      end
+
+      test 'user in A only gets 422 for a B project' do
+        setup_cross_team
+        headers = api_headers_for(@alice)
+        patch api_v1_team_issue_path(@team, @issue), params: { project_id: @project_b.id }.to_json, headers: headers
+        assert_response :unprocessable_entity
+        assert_includes JSON.parse(response.body)['errors'], 'project_id is not a project you can use'
+        assert_nil @issue.reload.project_id
+      end
+
+      test 'token scoped to A only gets 422 for a B project even when the user is in B' do
+        setup_cross_team
+        token = ApiToken.generate_for(@user)
+        token.scope_to_teams!(Team.where(id: @team.id))
+        headers = { 'Authorization' => "Bearer #{token.raw_token}", 'Content-Type' => 'application/json' }
+        body = { title: 'X', lane_id: @backlog.id, project_id: @project_b.id }.to_json
+        post api_v1_team_issues_path(@team), params: body, headers: headers
+        assert_response :unprocessable_entity
+        assert_includes JSON.parse(response.body)['errors'], 'project_id is not a project you can use'
+      end
+
+      test 'non-existent project_id gets the same 422' do
+        setup_cross_team
+        patch api_v1_team_issue_path(@team, @issue), params: { project_id: 0 }.to_json, headers: @headers
+        assert_response :unprocessable_entity
+        assert_includes JSON.parse(response.body)['errors'], 'project_id is not a project you can use'
+      end
+
+      test 'same-team project and null project_id still work' do
+        setup_cross_team
+        patch api_v1_team_issue_path(@team, @issue), params: { project_id: @project_a.id }.to_json, headers: @headers
+        assert_response :success
+        assert_equal @project_a.id, @issue.reload.project_id
+        patch api_v1_team_issue_path(@team, @issue), params: { project_id: nil }.to_json, headers: @headers
+        assert_response :success
+        assert_nil @issue.reload.project_id
+      end
+
+      test 'other keys keep the does not belong to this team message' do
+        setup_cross_team
+        other_lane = @team_b.lanes.first
+        patch api_v1_team_issue_path(@team, @issue), params: { lane_id: other_lane.id }.to_json, headers: @headers
+        assert_response :unprocessable_entity
+        assert_includes JSON.parse(response.body)['errors'], 'lane_id does not belong to this team'
+      end
     end
   end
 end
