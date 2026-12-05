@@ -3,10 +3,12 @@ module Api
     class IssuesController < BaseController
       before_action :set_current_team, except: [:by_identifier]
       before_action :set_issue, only: %i[show update destroy move]
+      before_action :require_home_team_member!, only: %i[destroy move]
 
       # Below the before_action block on purpose: capture_tracked_label_ids has to run after
       # set_issue, because it reads label_ids before update rewrites them.
       include VektisApiIssueTracking
+      include CrossTeamWriteGuards
       include IssueKeysetPagination
 
       FILTER_PARAMS = %i[lane_id assignee_id project_id priority].freeze
@@ -126,10 +128,10 @@ module Api
         render_not_found
       end
 
-      # Showing reaches cross-team issues through the project's team; writes stay on the team's own
-      # issues until the write routes open up.
+      # Every route reaches cross-team issues through the project's team. What a project-team-only
+      # actor may then do is limited below, the same as on the web.
       def issue_scope
-        action_name == 'show' ? current_team.reachable_issues : current_team.issues
+        current_team.reachable_issues
       end
 
       def updated_since_scope(scope)

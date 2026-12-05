@@ -3,12 +3,13 @@
   <div class="space-y-1">
     <% issues.each do |issue| %>
       <% issue_thread = thread_counts && thread_counts[issue.id] %>
+      <% row_path = project_row_issue_path(issue, viewer: Current.user, project_team: team) %>
       <div class="relative" data-controller="issue-card" data-issue-id="<%= issue.id %>"
+           <%= tag.attributes(data: { home_team_id: issue.team_id }) if row_path %>
            data-current-lane-id="<%= issue.lane_id || 0 %>"
            data-current-label-ids="<%= issue.labels.map(&:id).to_json %>"
            data-issue-identifier="<%= issue.identifier %>"
            data-issue-title="<%= issue.title.truncate(30) %>">
-        <% row_path = project_row_issue_path(issue, viewer: Current.user, project_team: team) %>
         <% row_body = capture do %>
           <span class="font-mono text-xs text-gray-500 w-20 shrink-0 inline-flex items-center gap-1.5">
             <%= issue.identifier %>

@@ -130,4 +130,16 @@ class NotificationServiceIssueCreatedTest < ActiveSupport::TestCase
 
     assert_equal 2, for_user(@admin).count
   end
+
+  test 'admins of the project team get nothing for a cross-team issue' do
+    bob = User.create!(name: 'Bob', email: 'nsic_bob@example.com', password: 'password')
+    team_b = Team.create!(name: 'Other', identifier: 'OTH', workspace: @team.workspace)
+    TeamMembership.create!(user: bob, team: team_b, role: :admin)
+    project = team_b.projects.create!(name: 'B project')
+
+    create_issue(@ryan, project: project)
+
+    assert_equal 0, for_user(bob).count
+    assert_equal 1, for_user(@admin).count
+  end
 end
