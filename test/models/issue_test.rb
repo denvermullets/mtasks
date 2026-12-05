@@ -287,4 +287,15 @@ class IssueTest < ActiveSupport::TestCase
 
     assert child.update(title: 'Renamed')
   end
+
+  test 'opening_team prefers the home team, then the project team, then nil' do
+    project_team = @workspace.teams.create!(name: 'Project Team', identifier: 'IPT')
+    issue = @team.issues.create!(title: 'Cross', lane: @backlog, creator: @user,
+                                 project: project_team.projects.create!(name: 'P'))
+
+    assert_equal @team, issue.opening_team([@team.id, project_team.id])
+    assert_equal project_team, issue.opening_team([project_team.id])
+    assert_nil issue.opening_team([])
+    assert_equal project_team, issue.project_team
+  end
 end

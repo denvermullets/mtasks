@@ -13,7 +13,7 @@ class IssueTeamMover < Service
 
   # True when moving this issue as +user+ would clear its project (the confirmation warns first).
   def self.clears_project?(issue, user)
-    issue.project.present? && !user.teams.exists?(id: issue.project.team_id)
+    issue.project.present? && !user.teams.exists?(id: issue.project_team.id)
   end
 
   def initialize(issue:, target_team:, user:)
@@ -75,7 +75,7 @@ class IssueTeamMover < Service
     if @issue.project_id_changed?
       @issue.team = @target_team
       IssueAssigneeDrop.call(@issue)
-    elsif !(member?(@target_team, assignee) || (@issue.project && member?(@issue.project.team, assignee)))
+    elsif !(member?(@target_team, assignee) || (@issue.project && member?(@issue.project_team, assignee)))
       @issue.assignee = nil
     end
   end

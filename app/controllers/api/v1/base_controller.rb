@@ -84,7 +84,7 @@ module Api
       # and, for a team-scoped token, the token's scope includes that team. accessible_teams already
       # encodes both. A project may be on a team other than the issue's home team.
       def eligible_projects
-        Project.where(team_id: accessible_teams.select(:id))
+        Project.on_teams(accessible_teams)
       end
 
       # One message for every rejection so a scoped token learns nothing about teams it can't see.

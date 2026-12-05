@@ -21,7 +21,7 @@ module CrossTeamWriteGuards
     return super unless @issue&.persisted?
 
     home = @issue.team
-    team_ids = [home.id, @issue.project&.team_id].compact
+    team_ids = [home.id, @issue.project_team&.id].compact
     super.merge(
       'lane_id' => home.lanes, 'label_ids' => home.labels, 'parent_issue_id' => home.issues,
       'assignee_id' => User.where(id: TeamMembership.where(team_id: team_ids).select(:user_id))

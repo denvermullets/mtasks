@@ -20,7 +20,7 @@ class IssueAssigneeDrop < Service
   private
 
   def reachable?
-    team_ids = [@issue.team_id, @issue.project&.team_id].compact
+    team_ids = [@issue.team_id, @issue.project_team&.id].compact
     TeamMembership.exists?(user_id: @issue.assignee_id, team_id: team_ids)
   end
 end

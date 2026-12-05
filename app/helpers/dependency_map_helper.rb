@@ -37,7 +37,6 @@ module DependencyMapHelper
   # Project map node link rule: the issue's own team URL when the viewer is on that team, else
   # the project's team URL when the viewer is on that team, else nil (muted, unlinked node).
   def project_map_node_team_id(issue, project)
-    @project_map_viewer_team_ids ||= Current.user.teams.pluck(:id)
-    [issue.team_id, project.team_id].find { |id| @project_map_viewer_team_ids.include?(id) }
+    issue.opening_team(Current.user.member_team_ids, via: project.team)&.id
   end
 end

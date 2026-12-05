@@ -128,4 +128,12 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal 1, today[:started]
     assert_equal 2, today[:completed]
   end
+
+  test 'on_teams limits projects to the given teams' do
+    other = @workspace.teams.create!(name: 'Other', identifier: 'PJO')
+    mine = @team.projects.create!(name: 'Mine')
+    other.projects.create!(name: 'Theirs')
+
+    assert_equal [mine], Project.on_teams(@user.teams).to_a
+  end
 end

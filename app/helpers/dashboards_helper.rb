@@ -19,10 +19,9 @@ module DashboardsHelper
   # A cross-team issue opens at its home team's URL when the viewer is in that team, otherwise
   # at its project's team (same as the project page), which they are always in.
   def dashboard_issue_team(issue)
-    @dashboard_member_team_ids ||= Current.user.teams.pluck(:id)
-    return issue.team if issue.project.nil? || @dashboard_member_team_ids.include?(issue.team_id)
+    return issue.team if issue.project.nil?
 
-    issue.project.team
+    issue.opening_team(Current.user.member_team_ids) || issue.project_team
   end
 
   # Tailwind background class for the row's priority dot; colors match IconHelper#render_priority_icon.

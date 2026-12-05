@@ -81,6 +81,18 @@ class Issue < ApplicationRecord
     user.teams.not_archived.exists?(id: team_id)
   end
 
+  # The team that owns this issue's project, nil without one. It differs from `team` for a cross-team issue.
+  def project_team
+    project&.team
+  end
+
+  # Which team's URL opens this issue for someone on `member_team_ids`: the home team when they're in it,
+  # else the project's team when they're in that (the issue opens through the reachable-issue lookup),
+  # else nil. `via` lets a caller that already holds the project's team pass it.
+  def opening_team(member_team_ids, via: project_team)
+    [team, via].compact.find { |candidate| member_team_ids.include?(candidate.id) }
+  end
+
   def identifier
     "#{team.identifier}-#{team_number}"
   end

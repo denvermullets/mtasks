@@ -22,7 +22,7 @@ module FormCollections
   # Home team members plus the project's team members, the same for every editor.
   def assignable_users_for(issue)
     home_team = issue&.persisted? ? issue.team : current_team
-    team_ids = [home_team.id, issue&.project&.team_id].compact.uniq
+    team_ids = [home_team.id, issue&.project_team&.id].compact.uniq
     User.where(id: TeamMembership.where(team_id: team_ids).select(:user_id))
   end
 
