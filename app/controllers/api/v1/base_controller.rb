@@ -66,10 +66,7 @@ module Api
       # team's projects, labels or issues. Run it before assign_attributes: label_ids writes its
       # join rows the moment it is assigned on a persisted record.
       def foreign_team_references(attrs)
-        team_reference_scopes.filter_map do |key, scope|
-          ids = Array(attrs[key]).compact_blank.map(&:to_s).uniq
-          key if ids.any? && scope.where(id: ids).count != ids.size
-        end
+        IssueReferenceCheck.violations(team_reference_scopes, attrs)
       end
 
       def team_reference_scopes

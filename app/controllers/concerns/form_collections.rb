@@ -1,6 +1,12 @@
 module FormCollections
   extend ActiveSupport::Concern
 
+  FORM_REFERENCE_MESSAGES = {
+    'lane_id' => "isn't a lane of the issue's team",
+    'label_ids' => 'include a label from another team',
+    'assignee_id' => "isn't on the issue's teams"
+  }.freeze
+
   private
 
   # Lanes and labels belong to the issue's home team, which differs from current_team when a
@@ -29,14 +35,8 @@ module FormCollections
   # Lane and labels must come from the home team, the assignee from home team plus project's team.
   # Checked against raw params because assigning label_ids on a persisted issue writes join rows at once.
   def form_references_valid?(issue, attrs)
-    label_ids = Array(attrs[:label_ids]).compact_blank.map(&:to_i)
-    issue.errors.add(:lane_id, "isn't a lane of the issue's team") unless within?(@lanes, attrs[:lane_id])
-    issue.errors.add(:assignee_id, "isn't on the issue's teams") unless within?(@team_members, attrs[:assignee_id])
-    issue.errors.add(:label_ids, 'include a label from another team') if (label_ids - @labels.ids).any?
+    invalid = IssueReferenceCheck.new(home_team: form_home_team, project_team: issue.project_team).invalid_keys(attrs)
+    invalid.each { |key| issue.errors.add(key.to_sym, FORM_REFERENCE_MESSAGES.fetch(key)) }
     issue.errors.empty?
-  end
-
-  def within?(scope, id)
-    id.blank? || scope.exists?(id: id)
   end
 end
