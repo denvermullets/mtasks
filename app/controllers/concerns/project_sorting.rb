@@ -24,11 +24,11 @@ module ProjectSorting
 
   def sorted_project_issues
     base = @project.issues.not_archived
-                   .includes(:lane, :assignee, :labels, :blocking_dependencies, :blocked_dependencies)
+                   .includes(:team, :lane, :assignee, :labels, :blocking_dependencies, :blocked_dependencies)
     base = base.where(completed_at: nil, canceled_at: nil) if @issue_filter == 'active'
 
     case @sort
-    when 'id'       then base.order(team_number: :asc)
+    when 'id'       then base.joins(:team).order('teams.identifier ASC, issues.team_number ASC')
     when 'status'   then base.joins(:lane).order('lanes.position ASC, issues.created_at DESC')
     when 'updated'  then base.order(updated_at: :desc)
     when 'priority' then base.order(priority: :asc, created_at: :desc)

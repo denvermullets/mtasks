@@ -42,7 +42,19 @@
       </div>
       <div>
         <%= f.label :project_id, "Project", class: label_class %>
-        <%= f.select :project_id, @projects, { include_blank: "No project" }, class: input_class %>
+        <div class="relative" data-controller="project-select">
+          <button type="button"
+                  data-action="click->project-select#toggle"
+                  class="<%= input_class %> text-left flex items-center justify-between cursor-pointer">
+            <span data-project-label data-project-select-target="label"><%= project_label(recurring_issue.project, @team) || "No project" %></span>
+            <span class="text-gray-500">&#9662;</span>
+          </button>
+          <div data-project-select-target="dropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
+            <%= render "projects/options", team: @team, projects: @projects,
+                       action: "project-select#select", current_project_id: recurring_issue.project_id %>
+          </div>
+          <%= f.hidden_field :project_id, data: { project_select_target: "input" } %>
+        </div>
       </div>
     </div>
 
