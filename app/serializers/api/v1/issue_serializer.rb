@@ -21,7 +21,7 @@ module Api
           lane: serialize_record(@issue.lane, :name),
           assignee: serialize_record(@issue.assignee, :name),
           creator: serialize_record(@issue.creator, :name),
-          project: serialize_record(@issue.project, :name),
+          project: serialize_project,
           labels: @issue.labels.map { |l| { id: l.id, name: l.name } },
           created_at: @issue.created_at,
           updated_at: @issue.updated_at,
@@ -66,6 +66,14 @@ module Api
         return nil unless record
 
         { id: record.id, attribute => record.public_send(attribute) }
+      end
+
+      # The project's team (not the issue's) so clients can tell other teams' projects apart.
+      def serialize_project
+        project = @issue.project
+        return nil unless project
+
+        { id: project.id, name: project.name, team: { id: project.team_id, key: project.team.identifier } }
       end
 
       def serialize_sub_issues
