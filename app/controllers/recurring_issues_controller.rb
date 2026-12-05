@@ -7,7 +7,7 @@ class RecurringIssuesController < ApplicationController
   before_action :load_form_collections, only: %i[new create edit update]
 
   def index
-    @recurring_issues = @team.recurring_issues.includes(:assignee, :project).order(:next_run_on, :title)
+    @recurring_issues = @team.recurring_issues.includes(:assignee, project: :team).order(:next_run_on, :title)
   end
 
   def new
@@ -68,8 +68,7 @@ class RecurringIssuesController < ApplicationController
     @lanes = @team.lanes
     @team_members = @team.users.order(:name)
     @labels = @team.labels.order(:name)
-    @projects = Current.user.eligible_projects.not_completed.includes(:team).order(:name)
-                       .map { |project| [helpers.project_label(project, @team), project.id] }
+    @projects = @team.projects.not_completed.order(:name)
   end
 
   # The project has to be one the saver could use anywhere (any team they belong to). A project the

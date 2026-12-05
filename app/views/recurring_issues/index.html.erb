@@ -35,7 +35,7 @@
                   &middot; <%= recurring_issue.assignee.name %>
                 <% end %>
                 <% if recurring_issue.project %>
-                  &middot; <%= recurring_issue.project.name %>
+                  &middot; <%= project_label(recurring_issue.project, @team) %>
                 <% end %>
               </p>
             </div>
