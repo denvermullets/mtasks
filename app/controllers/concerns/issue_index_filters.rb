@@ -22,7 +22,7 @@ module IssueIndexFilters
   def load_index_filters
     @lanes = current_team.lanes.order(:position)
     @labels = current_team.labels.includes(:issue_labels)
-    @projects = current_team.projects.order(:name)
+    @projects = current_team.filterable_projects.includes(:team).order(:name)
     @assignees = current_team.users.order(:name)
     @creators = @assignees
   end

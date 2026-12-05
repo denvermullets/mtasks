@@ -17,6 +17,44 @@ class IssuesControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@user)
   end
 
+  test "index filter menu lists another team's project holding a home issue, labelled KEY · Name" do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'BEE')
+    foreign = team_b.projects.create!(name: 'Shared')
+    @team.issues.create!(title: 'Cross', lane: @done_lane, creator: @user, project: foreign, completed_at: 3.months.ago)
+    team_b.projects.create!(name: 'Untouched')
+
+    get team_issues_path(@team)
+
+    assert_response :success
+    assert_includes response.body, 'BEE · Shared'
+    assert_not_includes response.body, 'Untouched'
+  end
+
+  test "index filtered by another team's project shows the home team issue" do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'BEE')
+    foreign = team_b.projects.create!(name: 'Shared')
+    @team.issues.create!(title: 'Cross issue title', lane: @backlog_lane, creator: @user, project: foreign)
+
+    get team_issues_path(@team, project_ids: foreign.id.to_s)
+
+    assert_includes response.body, 'Cross issue title'
+    assert_not_includes response.body, 'Test issue'
+  end
+
+  test 'project team index filtered by its own project shows only its own issues' do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'BEE')
+    team_b.team_memberships.create!(user: @user)
+    lane_b = team_b.lanes.create!(name: 'Backlog', position: 0)
+    foreign = team_b.projects.create!(name: 'Shared')
+    @team.issues.create!(title: 'Home cross issue', lane: @backlog_lane, creator: @user, project: foreign)
+    team_b.issues.create!(title: 'Own issue b', lane: lane_b, creator: @user, project: foreign)
+
+    get team_issues_path(team_b, project_ids: foreign.id.to_s)
+
+    assert_includes response.body, 'Own issue b'
+    assert_not_includes response.body, 'Home cross issue'
+  end
+
   test 'changing labels via issue update moves updated_at' do
     label = @team.labels.create!(name: 'Bug', color: '#ff0000')
     @issue.update_columns(updated_at: 1.day.ago)
