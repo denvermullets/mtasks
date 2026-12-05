@@ -1,8 +1,11 @@
 module Api
   module V1
     class IssueDependenciesController < BaseController
+      include CrossTeamWriteGuards
+
       before_action :set_current_team
       before_action :set_issue
+      before_action :require_home_team_member!, only: %i[create destroy]
 
       def index
         dependencies = (@issue.outgoing_links.includes(:blocking_issue, :blocked_issue) +
@@ -15,7 +18,7 @@ module Api
       end
 
       def create
-        target_issue = current_team.issues.find(params[:target_issue_id])
+        target_issue = current_team.reachable_issues.find(params[:target_issue_id])
         # Unknown or missing direction means 'blocking', for backward compatibility.
         direction = IssueDependencies::Link.normalize_direction(params[:direction])
 
@@ -54,10 +57,10 @@ module Api
         render json: { error: 'Not Found', message: 'Issue not found' }, status: :not_found
       end
 
-      # Reading reaches cross-team issues through the project's team; linking and unlinking stay on
-      # the team's own issues until the write routes open up.
+      # Every route reaches cross-team issues through the project's team; linking and unlinking
+      # then need home-team membership.
       def issue_scope
-        action_name == 'index' ? current_team.reachable_issues : current_team.issues
+        current_team.reachable_issues
       end
 
       def serialize_dependency(dep)
