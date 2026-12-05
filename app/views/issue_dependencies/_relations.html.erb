@@ -10,6 +10,8 @@
   <% duplicate_rows = outgoing.select(&:duplicates?).map { |dep| [dep, dep.blocked_issue, "Duplicates"] } +
                       incoming.select(&:duplicates?).map { |dep| [dep, dep.blocking_issue, "Duplicated by"] } %>
 
+  <% access = RelatedIssueAccess.new(current_team, outgoing.map(&:blocked_issue) + incoming.map(&:blocking_issue)) %>
+
   <div data-controller="dependency-modal"
        data-dependency-modal-search-url-value="<%= search_team_issue_issue_dependencies_path(issue.team, issue) %>">
 
@@ -34,7 +36,7 @@
         Blocking
       </div>
       <% blocking_deps.each do |dep| %>
-        <%= render "issue_dependencies/relation_row", issue: issue, other: dep.blocked_issue, dep: dep, frame_id: frame_id %>
+        <%= render "issue_dependencies/relation_row", issue: issue, other: dep.blocked_issue, dep: dep, frame_id: frame_id, access: access %>
       <% end %>
       <%= render "issue_dependencies/add_button", direction: "blocking", text: "Add blocking issue..." %>
     </div>
@@ -46,7 +48,7 @@
         Blocked by
       </div>
       <% blocked_by_deps.each do |dep| %>
-        <%= render "issue_dependencies/relation_row", issue: issue, other: dep.blocking_issue, dep: dep, frame_id: frame_id %>
+        <%= render "issue_dependencies/relation_row", issue: issue, other: dep.blocking_issue, dep: dep, frame_id: frame_id, access: access %>
       <% end %>
       <%= render "issue_dependencies/add_button", direction: "blocked_by", text: "Add blocked by issue..." %>
     </div>
@@ -58,7 +60,7 @@
         Related
       </div>
       <% related_rows.each do |dep, other| %>
-        <%= render "issue_dependencies/relation_row", issue: issue, other: other, dep: dep, frame_id: frame_id %>
+        <%= render "issue_dependencies/relation_row", issue: issue, other: other, dep: dep, frame_id: frame_id, access: access %>
       <% end %>
       <%= render "issue_dependencies/add_button", direction: "relates", text: "Add related issue..." %>
     </div>
@@ -70,7 +72,7 @@
         Duplicates
       </div>
       <% duplicate_rows.each do |dep, other, label| %>
-        <%= render "issue_dependencies/relation_row", issue: issue, other: other, dep: dep, frame_id: frame_id, label: label %>
+        <%= render "issue_dependencies/relation_row", issue: issue, other: other, dep: dep, frame_id: frame_id, access: access, label: label %>
       <% end %>
       <%= render "issue_dependencies/add_button", direction: "duplicates", text: "Mark as duplicate of..." %>
       <%= render "issue_dependencies/add_button", direction: "duplicated_by", text: "Add duplicate issue..." %>
