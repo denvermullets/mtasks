@@ -15,6 +15,28 @@ module ProjectsHelper
     "#{project.team.identifier} · #{project.name}"
   end
 
+  # A project on another team than the issue's home team.
+  def cross_team_project?(project, home_team)
+    project.present? && home_team.present? && project.team_id != home_team.id
+  end
+
+  # Where a cross-team project chip links: the project page, but only for members of the project's
+  # team. Everyone else (and same-team chips) gets nil and renders plain text.
+  def project_chip_href(project, home_team, user = Current.user)
+    return unless cross_team_project?(project, home_team)
+    return unless user&.team_memberships&.exists?(team_id: project.team_id)
+
+    team_project_path(project.team, project)
+  end
+
+  # Tooltip for a cross-team chip the viewer can't open.
+  def project_chip_title(project, home_team, user = Current.user)
+    return unless cross_team_project?(project, home_team)
+    return if project_chip_href(project, home_team, user)
+
+    "Project of #{project.team.name}. Only members of that team can open it."
+  end
+
   def render_project_health(project)
     health_tag(*project_health_state(project))
   end

@@ -153,6 +153,7 @@
         <button type="button"
                 data-action="click->issue-sidebar#toggleDropdown"
           data-dropdown="project"
+          <%= tag.attributes(title: project_chip_title(issue.project, issue.team)) %>
           <% if issue.project %>data-controller="hover-card" data-hover-card-url-value="<%= card_team_project_path(issue.team, issue.project) %>"<% end %>
           class="w-full inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -164,6 +165,12 @@
             <span data-issue-sidebar-target="projectLabel" class="text-gray-500">No project</span>
           <% end %>
         </button>
+        <% if (chip_href = project_chip_href(issue.project, issue.team)) %>
+          <%= link_to chip_href, data: { turbo_frame: "_top" },
+                      class: "mt-1 inline-block text-xs text-gray-400 hover:text-gray-300 truncate cursor-pointer" do %>
+            Open <%= project_label(issue.project, issue.team) %>
+          <% end %>
+        <% end %>
         <div data-issue-sidebar-target="projectDropdown" class="hidden absolute top-full left-0 mt-1 w-full bg-foreground border border-stroke rounded-md shadow-lg z-10">
           <%= render "projects/options", team: issue.team, projects: projects,
                      action: "issue-sidebar#selectProject", current_project_id: issue.project_id %>
