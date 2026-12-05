@@ -324,6 +324,31 @@ class IssueDisplayServiceTest < ActiveSupport::TestCase
     assert_includes grouped['No Project'][:issues], @open_issue
   end
 
+  test "group_by project gives another team's project its own KEY-labelled group" do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'BEE')
+    foreign = team_b.projects.create!(name: 'Shared')
+    cross = @team.issues.create!(title: 'Cross', lane: @backlog_lane, creator: @user, project: foreign)
+
+    grouped = IssueDisplayService.new(
+      @team.issues, { completed_filter: 'all_completed', group_by: 'project' }, @team
+    ).grouped_issues
+
+    assert_equal [cross], grouped['BEE · Shared'][:issues]
+    assert_equal foreign, grouped['BEE · Shared'][:object]
+  end
+
+  test "project_ids filter on another team's project returns the home team issues in it" do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'BEE')
+    foreign = team_b.projects.create!(name: 'Shared')
+    cross = @team.issues.create!(title: 'Cross', lane: @backlog_lane, creator: @user, project: foreign)
+
+    result = IssueDisplayService.new(
+      @team.issues, { completed_filter: 'all_completed', project_ids: [foreign.id] }, @team
+    ).filter_issues
+
+    assert_equal [cross], result.to_a
+  end
+
   test 'group_by project hides empty closed projects even when show_empty_groups is true' do
     @team.projects.create!(name: 'Open Empty', status: 'started')
     @team.projects.create!(name: 'Done Empty', status: 'completed')
