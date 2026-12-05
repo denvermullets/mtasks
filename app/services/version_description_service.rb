@@ -102,7 +102,11 @@ class VersionDescriptionService < Service
       "to <strong>#{h(new_val || 'none')}</strong>"
   end
 
-  def describe_project_id(_old_val, new_val)
+  def describe_project_id(old_val, new_val)
+    if new_val.nil? && old_val
+      return "removed from project <strong>#{h(Project.find_by(id: old_val)&.name || 'Unknown')}</strong>"
+    end
+
     new_name = h(Project.find_by(id: new_val)&.name || 'None')
     "moved to project <strong>#{new_name}</strong>"
   end
