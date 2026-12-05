@@ -22,7 +22,7 @@ class RecurringIssuesController < ApplicationController
     @recurring_issue.creator = current_user
     @recurring_issue.schedule_from(start_date)
 
-    if @recurring_issue.save
+    if project_eligible?(@recurring_issue) && @recurring_issue.save
       redirect_to team_recurring_issues_path(@team), notice: 'Recurring issue created'
     else
       render :new, status: :unprocessable_entity
@@ -35,7 +35,7 @@ class RecurringIssuesController < ApplicationController
     @recurring_issue.assign_attributes(recurring_issue_params)
     @recurring_issue.schedule_from(start_date)
 
-    if @recurring_issue.save
+    if project_eligible?(@recurring_issue) && @recurring_issue.save
       redirect_to team_recurring_issues_path(@team), notice: 'Recurring issue updated'
     else
       render :edit, status: :unprocessable_entity
@@ -68,7 +68,19 @@ class RecurringIssuesController < ApplicationController
     @lanes = @team.lanes
     @team_members = @team.users.order(:name)
     @labels = @team.labels.order(:name)
-    @projects = @team.projects.not_completed.order(:name)
+    @projects = Current.user.eligible_projects.not_completed.includes(:team).order(:name)
+                       .map { |project| [helpers.project_label(project, @team), project.id] }
+  end
+
+  # The project has to be one the saver could use anywhere (any team they belong to). A project the
+  # template already points at stays valid so editing other fields never trips over it.
+  def project_eligible?(recurring_issue)
+    project_id = recurring_issue.project_id
+    return true if project_id.blank? || !recurring_issue.project_id_changed?
+    return true if Current.user.eligible_projects.exists?(id: project_id)
+
+    recurring_issue.errors.add(:project_id, 'is not a project you can use')
+    false
   end
 
   def recurring_issue_params

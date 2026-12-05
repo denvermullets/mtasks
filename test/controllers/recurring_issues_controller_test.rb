@@ -63,6 +63,48 @@ class RecurringIssuesControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  test 'a member of A and B can save a template on A targeting a B project' do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'RIB')
+    team_b.team_memberships.create!(user: @member)
+    project_b = team_b.projects.create!(name: 'B project')
+    sign_in_as(@member)
+
+    get new_team_recurring_issue_path(@team)
+    assert_select 'select[name=?] option[value=?]', 'recurring_issue[project_id]', project_b.id.to_s
+
+    post team_recurring_issues_path(@team), params: valid_params(project_id: project_b.id)
+    assert_redirected_to team_recurring_issues_path(@team)
+    assert_equal project_b.id, @team.recurring_issues.last.project_id
+  end
+
+  test 'a member of A only gets a validation error for a B project' do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'RIB')
+    project_b = team_b.projects.create!(name: 'B project')
+    sign_in_as(@member)
+
+    assert_no_difference -> { RecurringIssue.count } do
+      post team_recurring_issues_path(@team), params: valid_params(project_id: project_b.id)
+    end
+    assert_response :unprocessable_entity
+    assert_match 'not a project you can use', response.body
+
+    record = @team.recurring_issues.create!(title: 'Deploy', frequency: :daily, next_run_on: Date.current)
+    patch team_recurring_issue_path(@team, record), params: valid_params(project_id: project_b.id)
+    assert_response :unprocessable_entity
+    assert_nil record.reload.project_id
+  end
+
+  test 'a project on a team the saver is not in is rejected' do
+    stranger = @workspace.teams.create!(name: 'Stranger', identifier: 'RIS')
+    project = stranger.projects.create!(name: 'Hidden')
+    sign_in_as(@member)
+
+    assert_no_difference -> { RecurringIssue.count } do
+      post team_recurring_issues_path(@team), params: valid_params(project_id: project.id)
+    end
+    assert_response :unprocessable_entity
+  end
+
   test 'updating and deleting' do
     sign_in_as(@member)
     record = @team.recurring_issues.create!(title: 'Deploy', frequency: :daily, next_run_on: Date.current)

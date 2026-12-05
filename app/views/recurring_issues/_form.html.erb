@@ -42,7 +42,7 @@
       </div>
       <div>
         <%= f.label :project_id, "Project", class: label_class %>
-        <%= f.select :project_id, @projects.map { |project| [project.name, project.id] }, { include_blank: "No project" }, class: input_class %>
+        <%= f.select :project_id, @projects, { include_blank: "No project" }, class: input_class %>
       </div>
     </div>
 

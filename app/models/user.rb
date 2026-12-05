@@ -92,6 +92,11 @@ class User < ApplicationRecord
     id.present? ? teams.not_archived.find_by(id: id) : nil
   end
 
+  # Projects this user may put an issue into: projects on any non-archived team they belong to.
+  def eligible_projects
+    Project.where(team_id: teams.not_archived.select(:id))
+  end
+
   # The configured home page as {kind:, id:} (kind: team, saved_view or dashboard), nil when unset or
   # the target no longer resolves. Same precedence as home_path.
   def home_page
