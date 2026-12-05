@@ -2,6 +2,7 @@
 <% parent = issue.parent_issue unless issue.parent_issue&.archived_at %>
 <% children = issue.sub_issues.not_archived.includes(:team, :lane, :assignee).sort_by { |child| [child.lane.position, child.team_number] } %>
 <% grandchild_counts = children.any? ? Issue.not_archived.where(parent_issue_id: children.map(&:id)).group(:parent_issue_id).count : {} %>
+<% can_edit = issue.home_team_member?(Current.user) %>
 <% done_count = children.count(&:closed?) %>
 <% new_sub_issue_path = new_team_issue_path(issue.team, parent_issue_id: issue.id, return_to: team_issue_path(issue.team, issue)) %>
 
@@ -22,13 +23,15 @@
         <span class="font-mono text-xs text-gray-500 shrink-0"><%= parent.identifier %></span>
         <span class="text-gray-300 truncate"><%= parent.title %></span>
       <% end %>
-      <%= render "sub_issues/picker", issue: issue, mode: :parent,
-                 trigger_label: "Change", trigger_class: "shrink-0 text-xs text-gray-500 hover:text-gray-300" %>
-      <%= button_to "Remove", parent_team_issue_sub_issues_path(issue.team, issue),
-          method: :patch, params: { parent_issue_id: "" },
-          form: { class: "shrink-0" },
-          class: "text-xs text-gray-500 hover:text-red-400 cursor-pointer" %>
-    <% else %>
+      <% if can_edit %>
+        <%= render "sub_issues/picker", issue: issue, mode: :parent,
+                   trigger_label: "Change", trigger_class: "shrink-0 text-xs text-gray-500 hover:text-gray-300" %>
+        <%= button_to "Remove", parent_team_issue_sub_issues_path(issue.team, issue),
+            method: :patch, params: { parent_issue_id: "" },
+            form: { class: "shrink-0" },
+            class: "text-xs text-gray-500 hover:text-red-400 cursor-pointer" %>
+      <% end %>
+    <% elsif can_edit %>
       <%= render "sub_issues/picker", issue: issue, mode: :parent,
                  trigger_label: "Set parent issue…", trigger_class: "text-xs text-gray-500 hover:text-gray-300" %>
     <% end %>
@@ -47,10 +50,12 @@
         <%= link_to "View tree →", team_issue_dependency_map_path(issue.team, issue, view: "hierarchy"),
             data: { turbo_frame: "_top" }, class: "text-gray-500 hover:text-gray-300 cursor-pointer" %>
       <% end %>
-      <%= render "sub_issues/picker", issue: issue, mode: :children,
-                 trigger_label: "Add existing", trigger_class: "text-gray-500 hover:text-gray-300" %>
-      <%= link_to "+ New sub-issue", new_sub_issue_path,
-          data: { turbo_frame: "_top" }, class: "text-gray-400 hover:text-gray-200 cursor-pointer" %>
+      <% if can_edit %>
+        <%= render "sub_issues/picker", issue: issue, mode: :children,
+                   trigger_label: "Add existing", trigger_class: "text-gray-500 hover:text-gray-300" %>
+        <%= link_to "+ New sub-issue", new_sub_issue_path,
+            data: { turbo_frame: "_top" }, class: "text-gray-400 hover:text-gray-200 cursor-pointer" %>
+      <% end %>
     </div>
   </div>
 
@@ -76,6 +81,7 @@
           <% if child.assignee %>
             <span class="shrink-0"><%= user_avatar(child.assignee, size: "sm") %></span>
           <% end %>
+          <% if can_edit %>
           <%= link_to team_issue_sub_issue_path(issue.team, issue, child),
               data: { turbo_method: :delete },
               title: "Remove from sub-issues",
@@ -83,6 +89,7 @@
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
+          <% end %>
           <% end %>
         </div>
       <% end %>

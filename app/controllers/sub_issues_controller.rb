@@ -4,15 +4,16 @@ class SubIssuesController < ApplicationController
   include TeamScoped
 
   before_action :set_issue
+  before_action :require_home_team_member!
 
   # ?mode=parent lists issues that could become this issue's parent; otherwise issues that
   # could become its sub-issues. Ancestors can't be children and descendants can't be the
   # parent, since either would close a loop.
   def search
     parent_mode = params[:mode] == 'parent'
-    issues = current_team.issues.not_archived.where(canceled_at: nil)
-                         .where.not(id: excluded_from_search(parent_mode))
-                         .matching_search(params[:q].to_s.strip).includes(:team).order(:team_number).limit(20)
+    issues = @issue.team.issues.not_archived.where(canceled_at: nil)
+                   .where.not(id: excluded_from_search(parent_mode))
+                   .matching_search(params[:q].to_s.strip).includes(:team).order(:team_number).limit(20)
     render partial: 'sub_issues/search_results', locals: { issues: issues, parent_mode: parent_mode }
   end
 
@@ -20,7 +21,7 @@ class SubIssuesController < ApplicationController
   def create
     errors = []
     linked = Array(params[:target_issue_ids]).map(&:to_i).uniq.count do |target_id|
-      child = current_team.issues.find_by(id: target_id)
+      child = @issue.team.issues.find_by(id: target_id)
       next false unless child
 
       child.update(parent_issue: @issue).tap { |ok| errors.concat(child.errors.full_messages) unless ok }
@@ -63,6 +64,10 @@ class SubIssuesController < ApplicationController
 
   def set_issue
     @issue = current_team.reachable_issues.find(params[:issue_id])
+  end
+
+  def require_home_team_member!
+    head :forbidden unless @issue.home_team_member?(Current.user)
   end
 
   def render_hierarchy(alert: nil)
