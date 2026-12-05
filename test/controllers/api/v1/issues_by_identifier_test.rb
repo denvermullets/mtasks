@@ -63,6 +63,57 @@ module Api
         get "/api/v1/issues/by_identifier/#{@issue.identifier}", headers: scoped_headers
         assert_response :success
       end
+
+      test 'resolves a cross-team issue through the project team for a project-team-only token' do
+        setup_cross_team_api
+
+        get "/api/v1/issues/by_identifier/#{@xt_issue.identifier}", headers: @xt_bob_headers
+
+        assert_response :success
+        assert_equal @xt_issue.id, JSON.parse(response.body)['id']
+      end
+
+      test 'cross-team lookup 404s like an unknown identifier once the issue leaves the project' do
+        setup_cross_team_api
+        get "/api/v1/issues/by_identifier/#{@xt_team_a.identifier}-9999", headers: @xt_bob_headers
+        unknown_body = response.body
+        assert_response :not_found
+
+        xt_remove_from_project_b
+        get "/api/v1/issues/by_identifier/#{@xt_issue.identifier}", headers: @xt_bob_headers
+
+        assert_response :not_found
+        assert_equal unknown_body, response.body
+      end
+
+      test 'cross-team lookup 404s for an issue on the project team side that is not in a project' do
+        setup_cross_team_api
+
+        get "/api/v1/issues/by_identifier/#{@xt_other.identifier}", headers: @xt_bob_headers
+
+        assert_response :not_found
+      end
+
+      test 'a token scoped to the issue team only cannot resolve it for a user in the project team only' do
+        setup_cross_team_api
+        @xt_team_a.team_memberships.create!(user: @xt_bob)
+        token = ApiToken.generate_for(@xt_bob, name: 'A only', teams: [@xt_team_a])
+        headers = { 'Authorization' => "Bearer #{token.raw_token}", 'Content-Type' => 'application/json' }
+        @xt_team_a.team_memberships.find_by(user: @xt_bob).destroy!
+
+        get "/api/v1/issues/by_identifier/#{@xt_issue.identifier}", headers: headers
+
+        assert_response :not_found
+      end
+
+      test 'the issue home team member still resolves a cross-team issue directly' do
+        setup_cross_team_api
+
+        get "/api/v1/issues/by_identifier/#{@xt_issue.identifier}", headers: api_headers_for(@xt_alice)
+
+        assert_response :success
+        assert_equal @xt_issue.id, JSON.parse(response.body)['id']
+      end
     end
   end
 end
