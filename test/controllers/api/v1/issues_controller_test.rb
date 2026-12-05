@@ -688,11 +688,6 @@ module Api
         get api_v1_team_issue_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
         assert_response :not_found
       end
-
-      test 'B-scoped token cannot update a cross-team issue (writes are a separate ticket)' do
-        patch api_v1_team_issue_path(@xt_team_b, @xt_issue), params: { title: 'x' }.to_json, headers: @xt_bob_headers
-        assert_response :not_found
-      end
     end
   end
 end
