@@ -1,6 +1,7 @@
 # Every issue in a project, laid out left to right by the blocks chain: column 0 holds issues
 # nothing in the graph blocks (including ones with no links at all), and each later column holds
-# issues blocked by something in an earlier one. Issues outside the project show up when a project
+# issues blocked by something in an earlier one. Issues from any team filed in the project are
+# included. Issues outside the project show up when a project
 # issue links to them directly. Fixed query count regardless of project size.
 class ProjectDependencyGraphQuery < Service
   # `columns` is [[Issue]] in display order. `edges` are { from_id:, to_id:, kind: }.
@@ -18,7 +19,8 @@ class ProjectDependencyGraphQuery < Service
   end
 
   def call
-    project_issues = preload(scope.where(project_id: @project.id))
+    # Filed in the project, whichever team owns them (cross-team issues).
+    project_issues = preload(active_scope(Issue.where(archived_at: nil)).where(project_id: @project.id))
     issues_by_id, edges = load_graph(project_issues, links_touching(project_issues.keys))
     index_edges(edges)
 
@@ -27,8 +29,12 @@ class ProjectDependencyGraphQuery < Service
 
   private
 
+  # Issues outside the project are limited to the project's team.
   def scope
-    base = Issue.where(team_id: @project.team_id, archived_at: nil)
+    active_scope(Issue.where(team_id: @project.team_id, archived_at: nil))
+  end
+
+  def active_scope(base)
     @active_only ? base.active : base
   end
 
