@@ -4,10 +4,17 @@
 # team_number is a per-team sequential counter, the move renumbers the issue
 # from the destination team's counter (the identifier changes). Team-scoped
 # associations are remapped: lane is matched by name (falling back to the
-# team's first lane), the assignee is kept only if still a member, and the
-# project, labels, and cross-team parent/child links are cleared.
+# team's first lane), labels and cross-team parent/child links are cleared, and
+# the project is kept only when the mover belongs to the project's team (otherwise
+# it is cleared). The assignee is kept only while they can still reach the issue:
+# a member of the destination team or of the kept project's team.
 class IssueTeamMover < Service
   attr_reader :error
+
+  # True when moving this issue as +user+ would clear its project (the confirmation warns first).
+  def self.clears_project?(issue, user)
+    issue.project.present? && !user.teams.exists?(id: issue.project.team_id)
+  end
 
   def initialize(issue:, target_team:, user:)
     @issue = issue
@@ -56,9 +63,21 @@ class IssueTeamMover < Service
 
   def remap_associations
     @issue.lane = target_lane
-    @issue.assignee = nil unless @issue.assignee && member?(@target_team, @issue.assignee)
-    @issue.project = nil
+    @issue.project = nil if self.class.clears_project?(@issue, @user)
+    drop_unreachable_assignee
     sever_cross_team_hierarchy
+  end
+
+  def drop_unreachable_assignee
+    assignee = @issue.assignee
+    return unless assignee
+
+    if @issue.project_id_changed?
+      @issue.team = @target_team
+      IssueAssigneeDrop.call(@issue)
+    elsif !(member?(@target_team, assignee) || (@issue.project && member?(@issue.project.team, assignee)))
+      @issue.assignee = nil
+    end
   end
 
   def target_lane

@@ -6,6 +6,7 @@
   Moving renumbers the issue under the destination team, so each option does a
   full PATCH to issues#move and breaks out of any Turbo frame.
 %>
+<% clears_project = IssueTeamMover.clears_project?(issue, Current.user) %>
 <% other_teams = user_teams.reject { |team| team == issue.team } %>
 <div class="relative">
   <button type="button"
@@ -22,7 +23,9 @@
       <% other_teams.each do |team| %>
         <%= link_to team.name,
             team_issue_move_path(issue.team, issue, target_team_id: team.id),
-            data: { turbo_method: :patch, turbo_frame: "_top" },
+            data: { turbo_method: :patch, turbo_frame: "_top" }.merge(
+              clears_project ? { turbo_confirm: "Moving this issue will clear its project (#{issue.project.name}), because you are not a member of the project's team. Continue?" } : {}
+            ),
             class: "block w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer first:rounded-t-md last:rounded-b-md" %>
       <% end %>
     <% else %>

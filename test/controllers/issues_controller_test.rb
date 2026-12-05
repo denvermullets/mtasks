@@ -203,6 +203,42 @@ class IssuesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to team_issue_path(other_team, @issue)
   end
 
+  test 'move keeps the project when the mover belongs to the project team' do
+    other_team = @workspace.teams.create!(name: 'Other Team', identifier: 'OTH')
+    other_team.team_memberships.create!(user: @user)
+    project = @team.projects.create!(name: 'Keep Me')
+    @issue.update!(project: project)
+
+    patch team_issue_move_path(@team, @issue), params: { target_team_id: other_team.id }
+
+    assert_equal project, @issue.reload.project
+  end
+
+  test 'move clears the project when the mover is not in the project team' do
+    other_team = @workspace.teams.create!(name: 'Other Team', identifier: 'OTH')
+    other_team.team_memberships.create!(user: @user)
+    outside = @workspace.teams.create!(name: 'Outside', identifier: 'OUT')
+    @issue.update!(project: outside.projects.create!(name: 'Not Mine'))
+
+    patch team_issue_move_path(@team, @issue), params: { target_team_id: other_team.id }
+
+    assert_nil @issue.reload.project
+  end
+
+  test 'team picker warns before a move that would clear the project' do
+    other_team = @workspace.teams.create!(name: 'Other Team', identifier: 'OTH')
+    other_team.team_memberships.create!(user: @user)
+    outside = @workspace.teams.create!(name: 'Outside', identifier: 'OUT')
+    @issue.update!(project: outside.projects.create!(name: 'Not Mine'))
+
+    get team_issue_path(@team, @issue)
+    assert_select 'a[data-turbo-confirm*="clear"]'
+
+    @issue.update!(project: @team.projects.create!(name: 'Mine'))
+    get team_issue_path(@team, @issue)
+    assert_select 'a[data-turbo-confirm]', false
+  end
+
   test 'move rejects a team the user does not belong to' do
     foreign_team = @workspace.teams.create!(name: 'Foreign', identifier: 'FRN')
 
