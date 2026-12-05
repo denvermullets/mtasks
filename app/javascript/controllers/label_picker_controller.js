@@ -25,6 +25,8 @@ export default class extends Controller {
     currentLabels: Array,
     resourceType: { type: String, default: "issue" },
     resourceId: Number,
+    // Cross-team pickers offer another team's labels; the viewer can't create labels there.
+    creatable: { type: Boolean, default: true },
   };
 
   connect() {
@@ -160,7 +162,7 @@ export default class extends Controller {
       });
 
       // Show create option if no exact match
-      if (!exactMatch && query.length > 0) {
+      if (this.creatableValue && !exactMatch && query.length > 0) {
         this.createTextTarget.textContent = query;
         this.createOptionTarget.classList.remove("hidden");
       } else {

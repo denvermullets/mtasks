@@ -103,7 +103,14 @@ export default class extends Controller {
   // and opens it. Also the entry point for the issue context menu. Returns whether a picker
   // opened — projects/show has no project picker, for one.
   openPickerForCard(picker, card) {
-    const pickerElement = document.querySelector(`[data-shared-picker="${picker}"]`);
+    // Project pages carry one picker per home team (lanes and labels are team-scoped).
+    const homeTeamId = card.dataset.homeTeamId;
+    const pickerElement =
+      (homeTeamId &&
+        document.querySelector(
+          `[data-shared-picker="${picker}"][data-home-team-id="${homeTeamId}"]`
+        )) ||
+      document.querySelector(`[data-shared-picker="${picker}"]`);
     if (!pickerElement) return false;
 
     const controller = this.application.getControllerForElementAndIdentifier(
