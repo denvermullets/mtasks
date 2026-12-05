@@ -74,4 +74,25 @@ class SubIssuesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='issue[parent_issue_id]'][value='#{@parent.id}']"
     assert_select "input[name='issue[project_id]'][value='#{project.id}']"
   end
+
+  test 'new copies a cross-team parent project only for a creator in the project team' do
+    bob = User.create!(name: 'Bob', email: 'sub_bob@example.com', password: 'password')
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'SBB')
+    team_b.team_memberships.create!(user: bob)
+    project_b = team_b.projects.create!(name: 'B project')
+    @parent.update!(project: project_b)
+    @team.team_memberships.create!(user: bob)
+
+    # Bob is on both teams: the project is copied.
+    sign_in_as(bob)
+    get new_team_issue_path(@team, parent_issue_id: @parent.id)
+    assert_select "input[name='issue[project_id]'][value='#{project_b.id}']"
+
+    # The original user is only on team A: the sub-issue starts with no project.
+    sign_in_as(@user)
+    get new_team_issue_path(@team, parent_issue_id: @parent.id)
+    assert_response :success
+    assert_select "input[name='issue[parent_issue_id]'][value='#{@parent.id}']"
+    assert_select "input[name='issue[project_id]'][value='#{project_b.id}']", count: 0
+  end
 end

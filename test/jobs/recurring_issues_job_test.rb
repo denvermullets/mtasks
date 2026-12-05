@@ -24,6 +24,18 @@ class RecurringIssuesJobTest < ActiveJob::TestCase
     assert_enqueued_jobs 1, only: HourglassOutboundEmitterJob
   end
 
+  test 'spawning keeps a B project after the saver left B' do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'RJB')
+    team_b.team_memberships.create!(user: @user)
+    project_b = team_b.projects.create!(name: 'B project')
+    template = recurring(next_run_on: Date.current, project: project_b)
+    team_b.team_memberships.find_by(user: @user).destroy
+
+    RecurringIssuesJob.perform_now
+
+    assert_equal project_b, template.issues.last.project
+  end
+
   test 'running twice in a day files one issue' do
     recurring(next_run_on: Date.current)
 
