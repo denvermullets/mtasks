@@ -20,7 +20,7 @@
         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
         </svg>
-        <span class="truncate"><%= project_label(issue.project, issue.team) %></span>
+        <span class="truncate" <%= tag.attributes(title: project_chip_title(issue.project, issue.team)) %>><%= project_label(issue.project, issue.team) %></span>
       <% end %>
     </span>
     <span class="text-xs <%= due_class %> <%= 'italic' if due&.fetch(:inherited) %> truncate"
@@ -42,7 +42,7 @@
         <span class="font-mono"><%= issue.identifier %></span>
         <% if issue.project %>
           <span aria-hidden="true">·</span>
-          <span><%= project_label(issue.project, issue.team) %></span>
+          <span <%= tag.attributes(title: project_chip_title(issue.project, issue.team)) %>><%= project_label(issue.project, issue.team) %></span>
         <% end %>
         <% if due %>
           <span aria-hidden="true">·</span>
