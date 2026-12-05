@@ -207,6 +207,47 @@ class IssuesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to list
   end
 
+  test 'create assigned to another user notifies only the assignee' do
+    other = User.create!(name: 'Other', email: 'issues_ctrl_other@example.com', password: 'password')
+    @team.team_memberships.create!(user: other)
+
+    assert_difference -> { Notification.where(action: 'assigned').count }, 1 do
+      perform_enqueued_jobs do
+        post team_issues_path(@team), params: { issue: { title: 'Hey', lane_id: @backlog_lane.id,
+                                                         assignee_id: other.id } }
+      end
+    end
+
+    notification = Notification.find_by!(action: 'assigned')
+    assert_equal other, notification.user
+    assert_match(/Test User assigned you TST-\d+/, notification.message)
+  end
+
+  test 'create assigned to self or nobody sends no notification' do
+    assert_no_difference -> { Notification.count } do
+      perform_enqueued_jobs do
+        [@user.id, ''].each do |assignee_id|
+          post team_issues_path(@team), params: { issue: { title: 'Mine', lane_id: @backlog_lane.id,
+                                                           assignee_id: assignee_id } }
+        end
+      end
+    end
+  end
+
+  test 'create notifies other team admins with issue_created but not the creator' do
+    admin = User.create!(name: 'Ada', email: 'issues_ctrl_admin@example.com', password: 'password')
+    @team.team_memberships.create!(user: admin, role: :admin)
+
+    perform_enqueued_jobs do
+      post team_issues_path(@team), params: { issue: { title: 'Fresh', lane_id: @backlog_lane.id } }
+    end
+
+    notification = Notification.find_by!(action: 'issue_created')
+    assert_equal admin, notification.user
+    assert_equal @user, notification.actor
+    assert_equal 1, Notification.where(action: 'issue_created').count
+  end
+
   test 'create with create_more carries return_to to the next form' do
     list = team_issues_path(@team, lane_ids: @backlog_lane.id)
 

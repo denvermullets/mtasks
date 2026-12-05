@@ -47,4 +47,44 @@ class RecurringIssuesJobTest < ActiveJob::TestCase
       assert_equal Date.new(2026, 9, 25), tokyo.reload.next_run_on
     end
   end
+
+  test 'spawning notifies an assignee who is not the creator' do
+    teammate = User.create!(name: 'Alex', email: "rij-#{SecureRandom.hex(4)}@example.com", password: 'password')
+    @team.team_memberships.create!(user: teammate)
+    recurring(next_run_on: Date.current, assignee: teammate)
+
+    perform_enqueued_jobs(only: NotificationJob) { RecurringIssuesJob.perform_now }
+
+    notification = Notification.sole
+    assert_equal teammate, notification.user
+    assert_equal @user, notification.actor
+    assert_equal 'assigned', notification.action
+    assert_equal @team.issues.last, notification.issue
+  end
+
+  test 'spawning a template assigned to its creator, or unassigned, notifies no one' do
+    recurring(next_run_on: Date.current, assignee: @user)
+    recurring(title: 'Unassigned', next_run_on: Date.current)
+
+    assert_difference -> { @team.issues.count }, 2 do
+      RecurringIssuesJob.perform_now
+    end
+    assigned = enqueued_jobs.select do |job|
+      job['job_class'] == 'NotificationJob' && job['arguments'].first['action'] == 'assigned'
+    end
+    assert_empty assigned
+  end
+
+  test 'spawning notifies team admins with issue_created, with the template creator as actor' do
+    admin = User.create!(name: 'Ada', email: "rij-#{SecureRandom.hex(4)}@example.com", password: 'password')
+    @team.team_memberships.create!(user: admin, role: :admin)
+    recurring(next_run_on: Date.current)
+
+    perform_enqueued_jobs(only: NotificationJob) { RecurringIssuesJob.perform_now }
+
+    notification = Notification.sole
+    assert_equal admin, notification.user
+    assert_equal 'issue_created', notification.action
+    assert_equal @user, notification.actor
+  end
 end

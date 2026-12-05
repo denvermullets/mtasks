@@ -48,6 +48,8 @@ module Api
 
         if issue.save
           HourglassOutboundEmitterJob.dispatch_create(issue, current_user)
+          NotificationService.notify_assigned(issue: issue, actor: current_user)
+          NotificationService.notify_issue_created(issue: issue, actor: current_user)
           track_api_issue_created(issue)
           render json: serialize(issue), status: :created
         else

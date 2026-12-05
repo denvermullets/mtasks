@@ -29,6 +29,18 @@ module Api
         JSON.parse(response.body)
       end
 
+      test 'serializes group_count, defaulting to 1 and reflecting rollups' do
+        single = notify(@issue_a, action: 'issue_created')
+        rollup = notify(@issue_a, action: 'issues_created', group_count: 3)
+
+        get api_v1_notifications_path, headers: @headers
+
+        counts = body['notifications'].to_h { |n| [n['id'], n['group_count']] }
+        assert_equal 1, counts[single.id]
+        assert_equal 3, counts[rollup.id]
+        assert_equal @issue_a.identifier, body['notifications'].find { |n| n['id'] == rollup.id }['issue']['identifier']
+      end
+
       test 'requires a token' do
         get api_v1_notifications_path
         assert_response :unauthorized

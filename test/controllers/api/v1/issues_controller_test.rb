@@ -320,6 +320,52 @@ module Api
         assert_equal @user.id, json['assignee']['id']
       end
 
+      test 'creating an issue assigned to another user notifies only the assignee' do
+        other = User.create!(name: 'Other', email: 'api_create_other@example.com', password: 'password')
+        @team.team_memberships.create!(user: other)
+
+        assert_difference -> { Notification.where(action: 'assigned').count }, 1 do
+          perform_enqueued_jobs do
+            post api_v1_team_issues_path(@team),
+                 params: { issue: { title: 'Assigned', lane_id: @backlog.id, assignee_id: other.id } }.to_json,
+                 headers: @headers
+          end
+        end
+
+        notification = Notification.find_by!(action: 'assigned')
+        assert_equal other, notification.user
+        assert_equal @user, notification.actor
+        assert_match(/API User assigned you APT-\d+/, notification.message)
+      end
+
+      test 'creating an issue assigned to yourself or nobody sends no notification' do
+        assert_no_difference -> { Notification.count } do
+          perform_enqueued_jobs do
+            [@user.id, nil].each do |assignee_id|
+              post api_v1_team_issues_path(@team),
+                   params: { issue: { title: 'Mine', lane_id: @backlog.id, assignee_id: assignee_id } }.to_json,
+                   headers: @headers
+              assert_response :created
+            end
+          end
+        end
+      end
+
+      test 'creating an issue notifies other team admins with issue_created' do
+        admin = User.create!(name: 'Ada', email: 'api_create_admin@example.com', password: 'password')
+        @team.team_memberships.create!(user: admin, role: :admin)
+
+        perform_enqueued_jobs do
+          post api_v1_team_issues_path(@team),
+               params: { issue: { title: 'Fresh', lane_id: @backlog.id } }.to_json, headers: @headers
+        end
+
+        notification = Notification.find_by!(action: 'issue_created')
+        assert_equal admin, notification.user
+        assert_equal @user, notification.actor
+        assert_equal 1, Notification.where(action: 'issue_created').count
+      end
+
       test 'returns validation errors for invalid issue' do
         post api_v1_team_issues_path(@team),
              params: { issue: { title: '', lane_id: @backlog.id } }.to_json,
@@ -331,6 +377,66 @@ module Api
       end
 
       # Update
+      # Notifications
+      def patch_issue_with_jobs(attrs)
+        perform_enqueued_jobs do
+          patch api_v1_team_issue_path(@team, @issue), params: { issue: attrs }.to_json, headers: @headers
+        end
+        assert_response :success
+      end
+
+      def notification_setup
+        @assignee = User.create!(name: 'Assignee', email: 'api_assignee@example.com', password: 'password')
+        @team.team_memberships.create!(user: @assignee)
+        @creator = User.create!(name: 'Creator', email: 'api_creator@example.com', password: 'password')
+        @team.team_memberships.create!(user: @creator)
+        @issue.update_columns(creator_id: @creator.id)
+      end
+
+      test 'reassigning via the API notifies the new assignee and creator but not the actor' do
+        notification_setup
+
+        assert_difference -> { Notification.where(action: 'changed_assignee').count }, 2 do
+          patch_issue_with_jobs(assignee_id: @assignee.id)
+        end
+
+        notified = Notification.where(issue: @issue, action: 'changed_assignee').pluck(:user_id)
+        assert_equal [@assignee.id, @creator.id].sort, notified.sort
+        assert_not_includes notified, @user.id
+      end
+
+      test 'lane change plus reassignment via the API tells the new assignee it is theirs' do
+        notification_setup
+
+        patch_issue_with_jobs(lane_id: @done.id, assignee_id: @assignee.id)
+
+        mine = Notification.where(issue: @issue, user: @assignee)
+        assert_equal ['changed_assignee'], mine.pluck(:action)
+        assert_match(/changed assignee from Unassigned to Assignee/, mine.first.message)
+        assert_equal ['changed_status'], Notification.where(issue: @issue, user: @creator).pluck(:action)
+        assert_not Notification.exists?(issue: @issue, user: @user)
+      end
+
+      test 'status change via the API notifies the creator and assignee but not the actor' do
+        notification_setup
+        @issue.update_columns(assignee_id: @assignee.id)
+
+        patch_issue_with_jobs(lane_id: @done.id)
+
+        notified = Notification.where(issue: @issue, action: 'changed_status').pluck(:user_id)
+        assert_equal [@assignee.id, @creator.id].sort, notified.sort
+      end
+
+      test 'priority change via the API notifies the creator and assignee but not the actor' do
+        notification_setup
+        @issue.update_columns(assignee_id: @assignee.id)
+
+        patch_issue_with_jobs(priority: 'urgent')
+
+        notified = Notification.where(issue: @issue, action: 'changed_priority').pluck(:user_id)
+        assert_equal [@assignee.id, @creator.id].sort, notified.sort
+      end
+
       test 'updates issue' do
         patch api_v1_team_issue_path(@team, @issue),
               params: { issue: { title: 'Updated title' } }.to_json,

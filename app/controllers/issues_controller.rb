@@ -55,6 +55,8 @@ class IssuesController < ApplicationController
       detect_issue_references
       notify_mentions_on(@issue, text: @issue.description)
       HourglassOutboundEmitterJob.dispatch_create(@issue, Current.user)
+      NotificationService.notify_assigned(issue: @issue, actor: Current.user)
+      NotificationService.notify_issue_created(issue: @issue, actor: Current.user)
       redirect_after_create
     else
       @return_to = navigation_return_path
@@ -149,7 +151,6 @@ class IssuesController < ApplicationController
     track_issue_updated
     @issue.enqueue_velocity_recalculation!
     @latest_version = @issue.versions.last
-    notify_issue_update
     notify_mentions_on(@issue, text: @issue.description, previous_text: @issue.description_previously_was)
     enqueue_after_update_job
   end
@@ -158,16 +159,6 @@ class IssuesController < ApplicationController
     IssueAfterUpdateJob.perform_later(
       issue_id: @issue.id, user_id: Current.user.id,
       description_changed: @issue.saved_change_to_description?, version_id: @latest_version&.id
-    )
-  end
-
-  def notify_issue_update
-    version = @issue.versions.last
-    return unless version&.event == 'update'
-
-    NotificationJob.perform_later(
-      issue_id: @issue.id, actor_id: Current.user.id,
-      action: NotificationService.action_for_version(version), version_id: version.id
     )
   end
 

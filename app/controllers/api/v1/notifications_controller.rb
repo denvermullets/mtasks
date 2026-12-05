@@ -103,7 +103,8 @@ module Api
           updated_at: notification.updated_at.iso8601,
           actor: { id: notification.actor_id, name: notification.actor.name },
           issue: { id: issue.id, identifier: issue.identifier, title: issue.title, team_id: issue.team_id },
-          comment_id: notification.comment_id, version_id: notification.version_id
+          comment_id: notification.comment_id, version_id: notification.version_id,
+          group_count: notification.group_count
         }
       end
     end

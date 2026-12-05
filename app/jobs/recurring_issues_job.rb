@@ -6,7 +6,11 @@ class RecurringIssuesJob < ApplicationJob
   def perform
     RecurringIssue.due_soon.includes(:team, :creator).find_each do |recurring_issue|
       issue = recurring_issue.spawn!
-      HourglassOutboundEmitterJob.dispatch_create(issue, issue.creator) if issue&.creator
+      next unless issue&.creator
+
+      HourglassOutboundEmitterJob.dispatch_create(issue, issue.creator)
+      NotificationService.notify_assigned(issue: issue, actor: issue.creator)
+      NotificationService.notify_issue_created(issue: issue, actor: issue.creator)
     rescue ActiveRecord::ActiveRecordError => e
       Rails.logger.error("RecurringIssuesJob skipped recurring_issue=#{recurring_issue.id}: #{e.message}")
     end

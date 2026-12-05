@@ -3,10 +3,14 @@
     <%= user_avatar(notification.actor) %>
   </div>
   <div class="flex-1 min-w-0">
-    <% issue_link = team_issue_path(notification.issue.team, notification.issue) %>
-    <% issue_link += "##{dom_id(notification.comment)}" if notification.comment %>
+    <% if notification.action == "issues_created" %>
+      <% issue_link = team_issues_path(notification.issue.team) %>
+    <% else %>
+      <% issue_link = team_issue_path(notification.issue.team, notification.issue) %>
+      <% issue_link += "##{dom_id(notification.comment)}" if notification.comment %>
+    <% end %>
     <%= link_to issue_link,
-        class: "block text-sm text-gray-300 hover:text-gray-100 leading-snug",
+        class: "block text-sm text-gray-300 hover:text-gray-100 leading-snug cursor-pointer",
         data: { action: "click->notification-drawer#close" } do %>
       <%= notification.message %>
     <% end %>
