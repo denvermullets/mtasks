@@ -337,4 +337,36 @@ class IssuesControllerTest < ActionDispatch::IntegrationTest
     assert_select '#dependency_legend.hidden', 1
     assert_select '[data-display-options-mode-value="list"]', 1
   end
+
+  # Project picker: all three places render the one shared options component.
+  def assert_shared_project_options(project, action:)
+    assert_select '[data-project-options]' do
+      assert_select "[data-project-id='']", minimum: 1
+      row = "[data-project-id='#{project.id}'][data-project-name='#{project.name}'][data-action*='#{action}']"
+      assert_select "#{row}.cursor-pointer", minimum: 1
+      assert_select "a.cursor-pointer[href='#{new_team_project_path(@team)}']", text: /New Project/
+    end
+  end
+
+  test 'new issue form renders the shared project options' do
+    project = @team.projects.create!(name: 'Apollo', status: 'backlog')
+    get new_team_issue_path(@team)
+    assert_response :success
+    assert_shared_project_options(project, action: 'issue-form#selectProject')
+  end
+
+  test 'issue sidebar renders the shared project options' do
+    project = @team.projects.create!(name: 'Apollo', status: 'backlog')
+    get team_issue_path(@team, @issue)
+    assert_response :success
+    assert_shared_project_options(project, action: 'issue-sidebar#selectProject')
+  end
+
+  test 'board card picker renders the shared project options with search' do
+    project = @team.projects.create!(name: 'Apollo', status: 'backlog')
+    get team_issues_path(@team)
+    assert_response :success
+    assert_shared_project_options(project, action: 'project-picker#selectProject')
+    assert_select '[data-project-picker-target=search]'
+  end
 end
