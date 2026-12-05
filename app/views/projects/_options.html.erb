@@ -1,0 +1,51 @@
+<%# Shared project options list: "No project", the team's projects, "New Project".
+  The one component behind the new-issue form, issue sidebar and card ("Move to project") pickers.
+  Locals:
+    team:               team whose projects are listed (and where "New Project" creates)
+    projects:           projects to list
+    action:             Stimulus action string for a row click, e.g. "issue-form#selectProject"
+    current_project_id: optional, shows a check on the matching row
+    searchable:         optional, adds the list/empty-state targets for the picker's search
+%>
+<%
+  current_project_id = local_assigns[:current_project_id].to_i
+  searchable = local_assigns.fetch(:searchable, false)
+  row_class = "project-option w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer flex items-center gap-2"
+%>
+<div data-project-options>
+  <div <%= 'data-project-picker-target=projectList' if searchable %> class="<%= 'max-h-96 overflow-y-auto' if searchable %>">
+    <button type="button"
+            data-action="click-><%= action %>"
+            data-project-id
+            data-project-name="No project"
+            class="<%= row_class %>">
+      <span class="w-4 text-accent <%= 'invisible' unless current_project_id.zero? %>" data-project-check>✓</span>
+      <span class="text-gray-500">No project</span>
+    </button>
+    <% projects.each do |project| %>
+      <button type="button"
+              data-action="click-><%= action %>"
+              data-project-id="<%= project.id %>"
+              data-project-name="<%= project.name %>"
+              class="<%= row_class %>">
+        <span class="w-4 text-accent <%= 'invisible' unless project.id == current_project_id %>" data-project-check>✓</span>
+        <span><%= project.name %></span>
+      </button>
+    <% end %>
+    <% if searchable %>
+      <div data-project-picker-target="emptyState" class="<%= 'hidden ' if projects.any? %>px-3 py-8 text-center text-sm text-gray-500">
+        No projects found.
+      </div>
+    <% end %>
+  </div>
+  <div class="border-t border-stroke">
+    <%= link_to new_team_project_path(team),
+        class: "flex items-center gap-2 w-full text-left px-3 py-2 text-sm text-accent hover:bg-hover-highlight transition-colors cursor-pointer",
+        data: { turbo_frame: "_top" } do %>
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+      </svg>
+      <span>New Project</span>
+    <% end %>
+  </div>
+</div>

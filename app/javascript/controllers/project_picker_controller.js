@@ -49,11 +49,11 @@ export default class extends Controller {
       this.headerTarget.textContent = title ? `${identifier} • ${title}` : identifier;
     }
 
-    // Reflect the issue's current project in the radio state
-    this.projectListTarget.querySelectorAll('input[type="radio"]').forEach((radio) => {
-      radio.checked =
-        radio.value === String(currentProjectId) ||
-        (radio.value === "" && currentProjectId === 0);
+    // Reflect the issue's current project in the check marks
+    this.projectListTarget.querySelectorAll(".project-option").forEach((option) => {
+      const optionId = option.dataset.projectId || "";
+      const checked = optionId === String(currentProjectId) || (optionId === "" && currentProjectId === 0);
+      option.querySelector("[data-project-check]")?.classList.toggle("invisible", !checked);
     });
 
     this.open();
@@ -154,7 +154,7 @@ export default class extends Controller {
       this.currentFocusIndex = Math.max(this.currentFocusIndex - 1, 0);
       this.updateFocus(visibleOptions);
     } else if (event.key === "Enter" && this.currentFocusIndex >= 0) {
-      visibleOptions[this.currentFocusIndex].querySelector("input").click();
+      visibleOptions[this.currentFocusIndex].click();
     }
   }
 
@@ -174,7 +174,7 @@ export default class extends Controller {
   }
 
   async selectProject(event) {
-    const projectOption = event.target.closest(".project-option");
+    const projectOption = event.currentTarget.closest(".project-option");
     const projectId = projectOption.dataset.projectId;
 
     await this.updateIssueProject(projectId === "" ? null : parseInt(projectId));
