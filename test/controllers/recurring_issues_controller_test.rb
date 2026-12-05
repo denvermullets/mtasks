@@ -70,11 +70,42 @@ class RecurringIssuesControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@member)
 
     get new_team_recurring_issue_path(@team)
-    assert_select 'select[name=?] option[value=?]', 'recurring_issue[project_id]', project_b.id.to_s
+    assert_select 'input[type=hidden][name=?]', 'recurring_issue[project_id]'
+    assert_select '[data-project-level=teams] button', text: /RIB · Team B/
+    assert_select "[data-project-level='team-#{team_b.id}'] button[data-project-id=?][data-project-name=?]",
+                  project_b.id.to_s, 'RIB · B project'
 
     post team_recurring_issues_path(@team), params: valid_params(project_id: project_b.id)
     assert_redirected_to team_recurring_issues_path(@team)
     assert_equal project_b.id, @team.recurring_issues.last.project_id
+
+    get team_recurring_issues_path(@team)
+    assert_match 'RIB · B project', response.body
+  end
+
+  test 'the form shows the saved cross-team project as KEY · Name and checks it' do
+    team_b = @workspace.teams.create!(name: 'Team B', identifier: 'RIB')
+    team_b.team_memberships.create!(user: @member)
+    project_b = team_b.projects.create!(name: 'B project')
+    record = @team.recurring_issues.create!(title: 'T', frequency: 'weekly', interval: 1, weekday: 5,
+                                            priority: 'high', creator: @member, next_run_on: Date.current,
+                                            project: project_b)
+    sign_in_as(@member)
+
+    get edit_team_recurring_issue_path(@team, record)
+    assert_select 'input[type=hidden][name=?][value=?]', 'recurring_issue[project_id]', project_b.id.to_s
+    assert_select '[data-project-label]', text: 'RIB · B project'
+  end
+
+  test 'a home-team project shows plain on the list' do
+    project = @team.projects.create!(name: 'Home project')
+    @team.recurring_issues.create!(title: 'T', frequency: 'weekly', interval: 1, weekday: 5, priority: 'high',
+                                   creator: @member, next_run_on: Date.current, project: project)
+    sign_in_as(@member)
+
+    get team_recurring_issues_path(@team)
+    assert_match 'Home project', response.body
+    assert_no_match(/RIC · Home project/, response.body)
   end
 
   test 'a member of A only gets a validation error for a B project' do
