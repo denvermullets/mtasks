@@ -115,10 +115,14 @@
   <%# Shared lane/label pickers — one instance each for the issues tab, retargeted per
       hovered card via the S / L shortcuts. Outside the tab/list frames so they survive
       turbo-stream reloads (e.g. ProjectVelocityJob broadcasts). %>
-  <%= render "lanes/picker", issue: nil, shared: true, context: "card",
-             team: @team, lanes: @lanes %>
-  <%= render "labels/picker", issue: nil, shared: true, context: "card",
-             team: @team, labels: @labels %>
+  <%# One lane and one label picker per home team among the rows (a cross-team row offers its
+      home team's lanes and labels). They save through this team's URLs. %>
+  <% @issues.map(&:team).uniq.each do |home| %>
+    <%= render "lanes/picker", issue: nil, shared: true, context: "card",
+               team: @team, home_team: home, lanes: home.lanes.order(:position) %>
+    <%= render "labels/picker", issue: nil, shared: true, context: "card",
+               team: @team, home_team: home, labels: home.labels.order(:name) %>
+  <% end %>
   <%= render "issues/priority_picker", issue: nil, shared: true, context: "card",
              team: @team %>
   <%= render "issues/context_menu" %>

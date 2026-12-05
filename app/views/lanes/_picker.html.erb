@@ -9,6 +9,8 @@
   issue_id = issue&.id || 0
   team = local_assigns[:team] || issue&.team
   team_id = team&.id
+  # Set when the lanes belong to another team than the one whose URLs save the change.
+  home_team = local_assigns[:home_team]
   current_lane_id = issue&.lane_id || 0
   lanes ||= team.lanes.order(:position)
 %>
@@ -19,6 +21,7 @@
      data-lane-picker-context-value="<%= context %>"
      data-lane-picker-current-lane-value="<%= current_lane_id %>"
      <%= 'data-shared-picker="lane"'.html_safe if shared %>
+     <%= tag.attributes(data: { home_team_id: home_team.id }) if home_team %>
      class="hidden fixed z-50 w-80 bg-context-foreground border-2 border-stroke rounded-md shadow-2xl"
      data-lane-picker-target="picker">
 
