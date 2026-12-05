@@ -38,7 +38,7 @@ class TeamsController < ApplicationController
   end
 
   def archive
-    @team.archive!
+    @team.archive!(Current.user)
     session.delete(:current_team_id)
     redirect_to root_path, notice: "Team \"#{@team.name}\" has been archived"
   end

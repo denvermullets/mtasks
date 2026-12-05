@@ -72,6 +72,43 @@ module Api
         assert_response :unprocessable_entity
         assert JSON.parse(response.body)['errors'].any?
       end
+
+      test 'B feed includes comments on a cross-team issue in its project, and A feed keeps them' do
+        setup_cross_team_api
+        comment = @xt_issue.comments.create!(user: @xt_alice, body: 'cross')
+
+        get api_v1_team_comments_path(@xt_team_b), headers: @xt_bob_headers
+
+        assert_response :success
+        body = JSON.parse(response.body)
+        assert_equal [comment.id], body.pluck('id')
+        assert_equal [@xt_issue.id], body.pluck('owner_id')
+        assert_includes Comment.where(issue_id: @xt_team_a.issues.select(:id)).pluck(:id), comment.id
+      end
+
+      test 'updated_since on B feed picks up new comments on the cross-team issue' do
+        setup_cross_team_api
+        old = @xt_issue.comments.create!(user: @xt_alice, body: 'old')
+        old.update_columns(updated_at: 1.day.ago)
+        fresh = @xt_issue.comments.create!(user: @xt_alice, body: 'fresh')
+
+        get api_v1_team_comments_path(@xt_team_b), params: { updated_since: 1.hour.ago.iso8601 },
+                                                   headers: @xt_bob_headers
+
+        assert_equal [fresh.id], JSON.parse(response.body).pluck('id')
+      end
+
+      test 'B feed excludes comments on A issues outside its projects and after removal' do
+        setup_cross_team_api
+        @xt_other.comments.create!(user: @xt_alice, body: 'plain')
+        @xt_issue.comments.create!(user: @xt_alice, body: 'gone soon')
+        xt_remove_from_project_b
+
+        get api_v1_team_comments_path(@xt_team_b), headers: @xt_bob_headers
+
+        assert_response :success
+        assert_empty JSON.parse(response.body)
+      end
     end
   end
 end
