@@ -688,6 +688,71 @@ module Api
         get api_v1_team_issue_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
         assert_response :not_found
       end
+
+      test 'B-scoped token sees A-only related issues as inaccessible and B-project ones in full' do
+        setup_xt_relations
+
+        get api_v1_team_issue_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+
+        body = response.parsed_body
+        assert_equal stub_for(@xt_hidden), body['parent_issue']
+        assert_equal [stub_for(@xt_blocker).merge('dependency_id' => @xt_blocker_dep.id)], body['blocking_issues']
+        assert_equal [stub_for(@xt_blocked).merge('dependency_id' => @xt_blocked_dep.id)], body['blocked_issues']
+        assert_equal [stub_for(@xt_related).merge('dependency_id' => @xt_related_dep.id, 'direction' => 'relates')],
+                     body['related_issues']
+        assert_equal [stub_for(@xt_dup).merge('dependency_id' => @xt_dup_dep.id, 'direction' => 'duplicates')],
+                     body['duplicates']
+        assert_includes body['sub_issues'], stub_for(@xt_hidden_sub)
+      end
+
+      test 'B-scoped token sees an openable related issue as accessible and complete' do
+        setup_xt_relations
+
+        get api_v1_team_issue_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+
+        open_sub = response.parsed_body['sub_issues'].find { |s| s['id'] == @xt_open.id }
+        assert_equal true, open_sub['accessible']
+        assert_equal 'Open sub', open_sub['title']
+        assert_equal 'Backlog', open_sub['lane']['name']
+      end
+
+      test 'home team reader gets accessible true on every related entry' do
+        setup_xt_relations
+        alice_headers = api_headers_for(@xt_alice)
+
+        get api_v1_team_issue_path(@xt_team_a, @xt_issue), headers: alice_headers
+
+        body = response.parsed_body
+        entries = [body['parent_issue'], *body['sub_issues'], *body['blocking_issues'], *body['blocked_issues'],
+                   *body['related_issues'], *body['duplicates']]
+        assert_equal 7, entries.size
+        assert(entries.all? { |e| e['accessible'] == true })
+        assert_equal 'Hidden parent', body['parent_issue']['title']
+      end
+
+      def stub_for(issue)
+        { 'id' => issue.id, 'identifier' => issue.identifier, 'title' => nil, 'accessible' => false }
+      end
+
+      def xt_a_issue(title, **attrs)
+        @xt_team_a.issues.create!(title: title, lane: @xt_lane_a, creator: @xt_alice, **attrs)
+      end
+
+      def setup_xt_relations
+        @xt_hidden = xt_a_issue('Hidden parent')
+        @xt_hidden_sub = xt_a_issue('Hidden sub', parent_issue: @xt_issue)
+        @xt_open = xt_a_issue('Open sub', project: @xt_project_b, parent_issue: @xt_issue)
+        @xt_issue.update!(parent_issue: @xt_hidden)
+        @xt_blocker = xt_a_issue('Blocker')
+        @xt_blocked = xt_a_issue('Blocked')
+        @xt_related = xt_a_issue('Related')
+        @xt_dup = xt_a_issue('Dup')
+        @xt_blocker_dep = IssueDependency.create!(blocking_issue: @xt_blocker, blocked_issue: @xt_issue)
+        @xt_blocked_dep = IssueDependency.create!(blocking_issue: @xt_issue, blocked_issue: @xt_blocked)
+        @xt_related_dep = IssueDependency.create!(blocking_issue: @xt_issue, blocked_issue: @xt_related,
+                                                  kind: 'relates')
+        @xt_dup_dep = IssueDependency.create!(blocking_issue: @xt_issue, blocked_issue: @xt_dup, kind: 'duplicates')
+      end
     end
   end
 end

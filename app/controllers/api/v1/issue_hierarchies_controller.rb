@@ -23,6 +23,7 @@ module Api
       private
 
       def serialize(result)
+        @access = RelatedIssueAccess.new(current_team, result.issues_by_id.values)
         {
           issue_id: result.issue.id,
           root_id: result.root.id,
@@ -36,17 +37,30 @@ module Api
 
       def serialize_node(issue, result)
         children = result.children_of(issue)
+        return stub_node(issue, children, result) unless @access.openable?(issue)
+
         {
+          accessible: true,
           id: issue.id,
           identifier: issue.identifier,
           title: issue.title,
           priority: issue.priority,
-          lane: { id: issue.lane.id, name: issue.lane.name, category: issue.lane.category },
+          lane: serialize_lane(issue.lane),
           assignee: issue.assignee && { id: issue.assignee.id, name: issue.assignee.name },
           closed: issue.closed?,
           sub_issue_count: children.size,
           sub_issues: children.map { |child| serialize_node(child, result) }
         }
+      end
+
+      def serialize_lane(lane)
+        { id: lane.id, name: lane.name, category: lane.category }
+      end
+
+      # A node the reader can't open: identity only, but its children stay so the tree keeps its shape.
+      def stub_node(issue, children, result)
+        { id: issue.id, identifier: issue.identifier, title: nil, accessible: false,
+          sub_issues: children.map { |child| serialize_node(child, result) } }
       end
     end
   end

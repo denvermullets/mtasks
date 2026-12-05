@@ -22,7 +22,7 @@ module Api
         # it here is what lets the read event be attributed instead of silently dropped.
         @current_team = team
 
-        render json: IssueSerializer.new(issue, detailed: true).as_json
+        render json: IssueSerializer.new(issue, detailed: true, reader_team: current_team).as_json
       end
 
       def index
@@ -152,7 +152,8 @@ module Api
         scope = detail_preloads(scope) if detail_requested?
         issues = trim_page(scope.to_a)
         @tracked_result_count = issues.size
-        render json: issues.map { |i| serialize(i, detailed: detail_requested?) }
+        access = IssueSerializer.related_access_for(issues, current_team) if detail_requested?
+        render json: issues.map { |i| serialize(i, detailed: detail_requested?, related_access: access) }
       end
 
       def detail_requested?
@@ -195,8 +196,9 @@ module Api
         issues.where(parent_issue_id: params[:parent_issue_id] == 'none' ? nil : params[:parent_issue_id])
       end
 
-      def serialize(issue, detailed: false)
-        IssueSerializer.new(issue, detailed: detailed).as_json
+      def serialize(issue, detailed: false, related_access: nil)
+        IssueSerializer.new(issue, detailed: detailed, reader_team: current_team,
+                                   related_access: related_access).as_json
       end
     end
   end

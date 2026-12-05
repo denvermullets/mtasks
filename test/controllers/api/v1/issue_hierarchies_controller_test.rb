@@ -55,6 +55,35 @@ module Api
         assert_response :not_found
       end
 
+      test 'B-scoped token sees nodes it cannot open as inaccessible stubs' do
+        hidden_parent = @xt_team_a.issues.create!(title: 'Hidden parent', lane: @xt_lane_a, creator: @xt_alice)
+        @xt_issue.update!(parent_issue: hidden_parent)
+        open_child = @xt_team_a.issues.create!(title: 'Open child', lane: @xt_lane_a, creator: @xt_alice,
+                                               project: @xt_project_b, parent_issue: @xt_issue)
+
+        get api_v1_team_issue_hierarchy_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+
+        tree = response.parsed_body['tree']
+        assert_equal({ 'id' => hidden_parent.id, 'identifier' => hidden_parent.identifier, 'title' => nil,
+                       'accessible' => false }, tree.except('sub_issues'))
+        middle = tree['sub_issues'].first
+        assert_equal true, middle['accessible']
+        assert_equal 'Cross-team', middle['title']
+        leaf = middle['sub_issues'].first
+        assert_equal open_child.id, leaf['id']
+        assert_equal true, leaf['accessible']
+        assert_equal 'Backlog', leaf['lane']['name']
+      end
+
+      test 'home team reader gets accessible true on every hierarchy node' do
+        get api_v1_team_issue_hierarchy_path(@team, @root), headers: @headers
+
+        nodes = [response.parsed_body['tree']]
+        nodes.each { |n| nodes.concat(n['sub_issues']) }
+        assert_equal 3, nodes.size
+        assert(nodes.all? { |n| n['accessible'] == true })
+      end
+
       private
 
       def create_issue(title, parent: nil)
