@@ -41,7 +41,7 @@ class CommentsController < ApplicationController
   private
 
   def set_issue
-    @issue = Issue.find(params[:issue_id])
+    @issue = current_team.reachable_issues.find(params[:issue_id])
   rescue ActiveRecord::RecordNotFound
     redirect_to root_path, alert: 'Issue not found.'
   end

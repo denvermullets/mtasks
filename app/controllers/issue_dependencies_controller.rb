@@ -28,7 +28,7 @@ class IssueDependenciesController < ApplicationController
   end
 
   def create
-    target_issue = current_team.issues.find(params[:target_issue_id])
+    target_issue = current_team.reachable_issues.find(params[:target_issue_id])
     direction = params[:direction]
 
     dependency = IssueDependencies::Link.call(issue: @issue, target: target_issue, direction: direction)
@@ -95,7 +95,7 @@ class IssueDependenciesController < ApplicationController
   end
 
   def find_issue_with_links(id)
-    current_team.issues.with_links.find(id)
+    current_team.reachable_issues.with_links.find(id)
   end
 
   # `alert` surfaces a validation error (cycle, already linked) inside the frame.

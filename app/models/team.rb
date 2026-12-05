@@ -27,6 +27,12 @@ class Team < ApplicationRecord
   # be. Declared here so destroying a team takes its analytics credentials with it.
   has_one :vektis_integration, class_name: 'TeamVektisIntegration', dependent: :destroy
 
+  # The team's own issues plus issues whose project belongs to the team (cross-team issues).
+  # Every issue-scoped controller resolves a single issue through this, never `issues`.
+  def reachable_issues
+    Issue.where(team_id: id).or(Issue.where(project_id: projects.select(:id)))
+  end
+
   # Scopes
   scope :archived, -> { where.not(archived_at: nil) }
   scope :not_archived, -> { where(archived_at: nil) }
