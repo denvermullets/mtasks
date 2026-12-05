@@ -1,4 +1,6 @@
 class User < ApplicationRecord
+  include TeamAccess
+
   has_secure_password
   has_many :sessions, dependent: :destroy
   has_many :api_tokens, dependent: :destroy
@@ -90,11 +92,6 @@ class User < ApplicationRecord
   def home_team
     id = resolved_settings['home_team_id']
     id.present? ? teams.not_archived.find_by(id: id) : nil
-  end
-
-  # Projects this user may put an issue into: projects on any non-archived team they belong to.
-  def eligible_projects
-    Project.where(team_id: teams.not_archived.select(:id))
   end
 
   # The configured home page as {kind:, id:} (kind: team, saved_view or dashboard), nil when unset or

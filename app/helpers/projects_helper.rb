@@ -20,10 +20,8 @@ module ProjectsHelper
   # the reachable-issue lookup), otherwise nil (the viewer can't open it; render a muted row).
   # Shared by the project page and the project dependency map.
   def project_row_issue_path(issue, viewer:, project_team:)
-    team_ids = viewer.teams.load.map(&:id)
-    return team_issue_path(issue.team, issue) if team_ids.include?(issue.team_id)
-
-    team_issue_path(project_team, issue) if team_ids.include?(project_team.id)
+    team = issue.opening_team(viewer.member_team_ids, via: project_team)
+    team_issue_path(team, issue) if team
   end
 
   # Projects on the viewer's other non-archived teams, for the picker's "Other teams ›" drill-in:

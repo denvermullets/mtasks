@@ -31,9 +31,11 @@ module DashboardPage
   # Options for the header pickers: only teams behind this dashboard's sources (sidebar order),
   # their members, their label names, and their lane names (board order).
   def load_header_pickers
-    @filter_teams = @modal_teams.select { |team| @result.team_ids.include?(team.id) }
-    # Only teams the viewer is in: a cross-team issue's home team shows as a tab, never its members or labels.
-    picker_team_ids = @filter_teams.map(&:id)
+    own_teams = @modal_teams.select { |team| @result.team_ids.include?(team.id) }
+    # Only teams the viewer is in feed the pickers: a cross-team issue's home team shows as a tab, never
+    # its members, labels or lanes.
+    picker_team_ids = own_teams.map(&:id)
+    @filter_teams = own_teams + Team.where(id: @result.team_ids - @modal_teams.map(&:id)).order(:name)
     @filter_assignees = filter_assignees(picker_team_ids)
     @filter_label_names = Label.where(team_id: picker_team_ids).distinct.order(:name).pluck(:name)
     @filter_lane_names = Lane.where(team_id: picker_team_ids).reorder(:position, :id).pluck(:name).uniq

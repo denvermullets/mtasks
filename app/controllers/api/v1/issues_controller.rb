@@ -10,6 +10,7 @@ module Api
       include VektisApiIssueTracking
       include CrossTeamWriteGuards
       include IssueKeysetPagination
+      include IssueIdentifierLookup
 
       FILTER_PARAMS = %i[lane_id assignee_id project_id priority].freeze
 
@@ -100,17 +101,6 @@ module Api
       end
 
       private
-
-      # Direct hit through an accessible team first; otherwise a cross-team issue resolves through
-      # the accessible team that owns its project. Returns [issue, team] or nil.
-      def resolve_identifier(team_identifier, number)
-        team = accessible_teams.find_by(identifier: team_identifier)
-        return [team.issues.find_by(team_number: number), team] if team
-
-        issue = Issue.joins(:team, :project).where(teams: { identifier: team_identifier }, team_number: number)
-                     .find_by(projects: { team_id: accessible_teams.select(:id) })
-        [issue, issue&.project&.team]
-      end
 
       # A project_id that belongs to the current team lists every issue in that project, including
       # other teams' cross-team issues. Any other project_id keeps the list team-only.

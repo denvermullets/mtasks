@@ -224,6 +224,36 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a##{dom_id(cross, :dashboard_row)}[href=?]", team_issue_path(@team, cross)
   end
 
+  test "the team tabs include a cross-team issue's home team and selecting it filters to those issues" do
+    dashboard = @user.dashboards.create!(name: 'Today')
+    project = @team.projects.create!(name: 'Shared Project')
+    home = @workspace.teams.create!(name: 'Home Team', identifier: 'HOM')
+    home.team_memberships.create!(user: @other_user)
+    group_with(dashboard, project)
+    create_issue(team: home, title: 'Cross team work', project: project, due_date: @today)
+    create_issue(title: 'Own team work', project: project, due_date: @today)
+
+    get dashboard_path(dashboard)
+    assert_select "select[name=team] option[value='#{home.id}']", text: 'Home Team'
+
+    get dashboard_path(dashboard, team: home.id)
+    assert_includes response.body, 'Cross team work'
+    assert_not_includes response.body, 'Own team work'
+    assert_select "select[name=team] option[selected][value='#{home.id}']"
+    assert_select 'select[name=assignee] option', text: 'Other', count: 0
+  end
+
+  test 'a forged team param outside the visible issues is ignored' do
+    dashboard = @user.dashboards.create!(name: 'Today')
+    group_with(dashboard, @team)
+    create_issue(title: 'Own team work', due_date: @today)
+
+    get dashboard_path(dashboard, team: @other_team.id)
+
+    assert_includes response.body, 'Own team work'
+    assert_select "select[name=team] option[value='#{@other_team.id}']", count: 0
+  end
+
   test 'a cross-team issue stays hidden from a viewer in neither team' do
     project = @team.projects.create!(name: 'Shared Project')
     group_with(@other_dashboard, project)

@@ -8,7 +8,7 @@ class DashboardIssuesQuery < Service
   # up in the date tabs without dating every issue. Needs `projects` joined (see base_scope).
   DUE_DATE_SQL = 'COALESCE(issues.due_date, projects.due_date)'.freeze
 
-  # `search` narrows the rows only; `team_id` (already validated against the user's teams) and
+  # `search` narrows the rows only; `team_id` (validated against `team_ids`) and
   # `refinements` (sort + header pickers) narrow rows and counts; `team_ids` are the accessible
   # teams behind this dashboard's sources, for the header's pickers. Each `groups` entry is
   # { group:, issues:, inaccessible: }, where `inaccessible` means the group has sources but
@@ -49,6 +49,7 @@ class DashboardIssuesQuery < Service
     groups = @dashboard.groups.includes(:sources).to_a
     resolved = groups.map { |group| [group, resolve_sources(group)] }
     all_sources = resolved.map(&:last).reject(&:empty?)
+    @team_ids = all_team_ids(all_sources)
 
     Result.new(
       groups: resolved.map { |group, sources| group_entry(group, sources) },
@@ -58,24 +59,27 @@ class DashboardIssuesQuery < Service
       today: @today,
       search: @search,
       team_id: team_id,
-      team_ids: all_sources.flat_map { |sources| source_team_ids(sources) }.uniq,
+      team_ids: @team_ids,
       refinements: @refinements
     )
   end
 
   private
 
+  def all_team_ids(all_sources) = all_sources.flat_map { |sources| source_team_ids(sources) }.uniq
+
   def accessible_team_ids
     @accessible_team_ids ||= @user.teams.not_archived.pluck(:id)
   end
 
-  # A team the user isn't in (or a blank / non-numeric value) means "no team filter", so a
-  # forged id can't reveal anything.
+  # Only a team behind the issues this dashboard shows counts (the viewer's teams or a cross-team
+  # issue's home team); anything else, blank or non-numeric means "no team filter". It only narrows
+  # rows already visible, so a forged id can't reveal anything.
   def team_id
     return @team_id if defined?(@team_id)
 
     id = @requested_team_id.to_i
-    @team_id = accessible_team_ids.include?(id) ? id : nil
+    @team_id = @team_ids.include?(id) ? id : nil
   end
 
   # One query for the whole dashboard: every Project source, limited to accessible teams.
