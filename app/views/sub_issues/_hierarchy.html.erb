@@ -2,6 +2,7 @@
 <% parent = issue.parent_issue unless issue.parent_issue&.archived_at %>
 <% children = issue.sub_issues.not_archived.includes(:team, :lane, :assignee).sort_by { |child| [child.lane.position, child.team_number] } %>
 <% grandchild_counts = children.any? ? Issue.not_archived.where(parent_issue_id: children.map(&:id)).group(:parent_issue_id).count : {} %>
+<% access = RelatedIssueAccess.new(current_team, [parent, *children]) %>
 <% done_count = children.count(&:closed?) %>
 <% new_sub_issue_path = new_team_issue_path(issue.team, parent_issue_id: issue.id, return_to: team_issue_path(issue.team, issue)) %>
 
@@ -16,11 +17,17 @@
   <div class="flex items-center gap-2 mb-4 text-sm min-w-0">
     <% if parent %>
       <span class="text-gray-500 shrink-0">Sub-issue of</span>
-      <%= link_to team_issue_path(parent.team, parent),
-          data: { turbo_frame: "_top", controller: "hover-card", "hover-card-url-value": card_team_issue_path(parent.team, parent) },
-          class: "flex items-center gap-1.5 min-w-0 px-2 py-1 rounded-md bg-foreground border border-stroke hover:bg-hover-highlight transition-colors cursor-pointer" do %>
-        <span class="font-mono text-xs text-gray-500 shrink-0"><%= parent.identifier %></span>
-        <span class="text-gray-300 truncate"><%= parent.title %></span>
+      <% if access.openable?(parent) %>
+        <%= link_to team_issue_path(parent.team, parent),
+            data: { turbo_frame: "_top", controller: "hover-card", "hover-card-url-value": card_team_issue_path(parent.team, parent) },
+            class: "flex items-center gap-1.5 min-w-0 px-2 py-1 rounded-md bg-foreground border border-stroke hover:bg-hover-highlight transition-colors cursor-pointer" do %>
+          <span class="font-mono text-xs text-gray-500 shrink-0"><%= parent.identifier %></span>
+          <span class="text-gray-300 truncate"><%= parent.title %></span>
+        <% end %>
+      <% else %>
+        <span class="flex items-center gap-1.5 min-w-0 px-2 py-1 rounded-md bg-foreground border border-stroke cursor-default">
+          <span class="font-mono text-xs text-gray-500 shrink-0"><%= parent.identifier %></span>
+        </span>
       <% end %>
       <%= render "sub_issues/picker", issue: issue, mode: :parent,
                  trigger_label: "Change", trigger_class: "shrink-0 text-xs text-gray-500 hover:text-gray-300" %>
@@ -61,12 +68,18 @@
     <div class="flex flex-col gap-1">
       <% children.each do |child| %>
         <div class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-sm group <%= 'opacity-60' if child.closed? %>">
-          <span class="shrink-0"><%= render_lane_icon(child.lane) %></span>
-          <%= link_to team_issue_path(child.team, child),
-              data: { turbo_frame: "_top", controller: "hover-card", "hover-card-url-value": card_team_issue_path(child.team, child) },
-              class: "flex items-center gap-2 flex-1 min-w-0 text-gray-300 hover:text-accent transition-colors cursor-pointer" do %>
-            <span class="font-mono text-xs text-gray-500 shrink-0"><%= child.identifier %></span>
-            <span class="truncate"><%= child.title %></span>
+          <% if access.openable?(child) %>
+            <span class="shrink-0"><%= render_lane_icon(child.lane) %></span>
+            <%= link_to team_issue_path(child.team, child),
+                data: { turbo_frame: "_top", controller: "hover-card", "hover-card-url-value": card_team_issue_path(child.team, child) },
+                class: "flex items-center gap-2 flex-1 min-w-0 text-gray-300 hover:text-accent transition-colors cursor-pointer" do %>
+              <span class="font-mono text-xs text-gray-500 shrink-0"><%= child.identifier %></span>
+              <span class="truncate"><%= child.title %></span>
+            <% end %>
+          <% else %>
+            <span class="flex items-center gap-2 flex-1 min-w-0 text-gray-500 cursor-default">
+              <span class="font-mono text-xs shrink-0"><%= child.identifier %></span>
+            </span>
           <% end %>
           <% if (nested = grandchild_counts[child.id]) %>
             <span class="shrink-0 text-xs text-gray-500" title="<%= pluralize(nested, 'sub-issue') %>">
