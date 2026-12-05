@@ -62,7 +62,7 @@ class SubIssuesController < ApplicationController
   end
 
   def set_issue
-    @issue = current_team.issues.find(params[:issue_id])
+    @issue = current_team.reachable_issues.find(params[:issue_id])
   end
 
   def render_hierarchy(alert: nil)

@@ -8,7 +8,7 @@ class DependencyMapsController < ApplicationController
     # current_team is nil when the URL names a team the user isn't on.
     raise ActiveRecord::RecordNotFound unless current_team
 
-    @issue = current_team.issues.find(params[:issue_id])
+    @issue = current_team.reachable_issues.find(params[:issue_id])
     @lanes = current_team.lanes.order(:position)
     @view = params[:view] == 'hierarchy' ? 'hierarchy' : 'dependencies'
 

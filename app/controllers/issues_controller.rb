@@ -5,7 +5,6 @@ class IssuesController < ApplicationController
 
   before_action :require_team!
   before_action :set_issue, only: %i[show edit update destroy card]
-  before_action :authorize_issue_access!, only: %i[show card]
   before_action :authorize_issue_modification!, only: %i[edit update destroy]
   before_action :load_display_options, only: %i[index]
   # Included below the filters above: its before_action must run after set_issue.
@@ -115,16 +114,11 @@ class IssuesController < ApplicationController
   end
 
   def set_issue
-    @issue = Issue.with_links.includes(:team, :lane, :project, :labels, :assignee, :creator,
-                                       :sub_issues, comments: :user).find(params[:id])
+    @issue = current_team.reachable_issues
+                         .with_links.includes(:team, :lane, :project, :labels, :assignee, :creator,
+                                              :sub_issues, comments: :user).find(params[:id])
   rescue ActiveRecord::RecordNotFound
     redirect_to root_path, alert: 'Issue not found.'
-  end
-
-  def authorize_issue_access!
-    return if current_team == @issue.team
-
-    redirect_to root_path, alert: 'You do not have access to this issue.'
   end
 
   def authorize_issue_modification!
