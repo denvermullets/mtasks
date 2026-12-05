@@ -75,6 +75,12 @@ class Issue < ApplicationRecord
           q: "%#{ActiveRecord::Base.sanitize_sql_like(term)}%")
   }
 
+  # Destroying, moving between teams and creating sub-issues need membership of the issue's own
+  # team; a member of only a project's team may merely reach the issue. Web and API both ask this.
+  def home_team_member?(user)
+    user.teams.not_archived.exists?(id: team_id)
+  end
+
   def identifier
     "#{team.identifier}-#{team_number}"
   end
