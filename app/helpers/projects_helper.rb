@@ -15,6 +15,16 @@ module ProjectsHelper
     "#{project.team.identifier} · #{project.name}"
   end
 
+  # Projects on the viewer's other non-archived teams, for the picker's "Other teams ›" drill-in:
+  # [[team, projects], ...] ordered by team name, teams without projects left out.
+  def other_team_projects(home_team)
+    return [] unless Current.user
+
+    scope = Current.user.eligible_projects.includes(:team).order(:name)
+    scope = scope.where.not(team_id: home_team.id) if home_team
+    scope.group_by(&:team).sort_by { |team, _| team.name.downcase }
+  end
+
   # A project on another team than the issue's home team.
   def cross_team_project?(project, home_team)
     project.present? && home_team.present? && project.team_id != home_team.id

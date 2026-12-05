@@ -72,9 +72,7 @@ class IssuesController < ApplicationController
     load_form_collections
     return render_invalid_references unless form_references_valid?(@issue, issue_params)
 
-    @issue.assign_attributes_touching_labels(issue_params.except(:files))
-    @issue.apply_lane_timestamps!
-    IssueAssigneeDrop.call(@issue)
+    assign_update_attributes
 
     if @issue.save
       attach_new_files(@issue, issue_params[:files])
@@ -109,6 +107,12 @@ class IssuesController < ApplicationController
   end
 
   private
+
+  def assign_update_attributes
+    @issue.assign_attributes_touching_labels(issue_params.except(:files))
+    @issue.apply_lane_timestamps!
+    IssueAssigneeDrop.call(@issue)
+  end
 
   def search_issues
     issues = current_team.issues.not_archived.includes(:lane)
