@@ -28,7 +28,7 @@ module Api
       private
 
       def set_issue
-        @issue = current_team.issues.find_by(id: params[:issue_id])
+        @issue = current_team.reachable_issues.find_by(id: params[:issue_id])
         render json: { error: 'Not Found', message: 'Issue not found' }, status: :not_found unless @issue
       end
 

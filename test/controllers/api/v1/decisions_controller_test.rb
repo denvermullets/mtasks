@@ -4,6 +4,7 @@ module Api
   module V1
     class DecisionsControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'Dec User', email: "dec_#{SecureRandom.hex(4)}@example.com", password: 'password')
         @workspace = Workspace.create!(name: 'Dec WS', owner: @user)
         @team = @workspace.teams.create!(name: 'Dec Team', identifier: 'DCT')
@@ -146,6 +147,21 @@ module Api
       test 'unknown issue_id under valid team returns 404' do
         post api_v1_team_issue_decisions_path(@team, 9_999_999),
              params: base_payload.to_json, headers: @headers
+        assert_response :not_found
+      end
+
+      test 'B-scoped token pins a decision on a cross-team issue, 404 once it leaves' do
+        assert_difference -> { Decision.count }, 1 do
+          post api_v1_team_issue_decisions_path(@xt_team_b, @xt_issue),
+               params: base_payload.to_json, headers: @xt_bob_headers
+        end
+        assert_response :created
+        post api_v1_team_issue_decisions_path(@xt_team_a, @xt_issue),
+             params: base_payload.to_json, headers: @xt_bob_headers
+        assert_response :not_found
+        xt_remove_from_project_b
+        post api_v1_team_issue_decisions_path(@xt_team_b, @xt_issue),
+             params: base_payload.to_json, headers: @xt_bob_headers
         assert_response :not_found
       end
     end

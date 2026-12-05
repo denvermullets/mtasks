@@ -49,7 +49,18 @@ export default class extends Controller {
       this.headerTarget.textContent = title ? `${identifier} • ${title}` : identifier;
     }
 
-    // Reflect the issue's current project in the check marks
+    // Reflect the issue's current project in the check marks. A current project on another
+    // team is pinned (checked) at the top of the first level so it can be unpicked.
+    const pinnedSlot = this.projectListTarget.querySelector("[data-project-pinned]");
+    pinnedSlot?.replaceChildren();
+    const options = Array.from(this.projectListTarget.querySelectorAll(".project-option"));
+    const onFirstLevel = options.some(
+      (o) => o.dataset.projectId === String(currentProjectId) && o.closest("[data-project-level=root]"),
+    );
+    if (pinnedSlot && currentProjectId > 0 && !onFirstLevel) {
+      const source = options.find((o) => o.dataset.projectId === String(currentProjectId));
+      if (source) pinnedSlot.appendChild(source.cloneNode(true));
+    }
     this.projectListTarget.querySelectorAll(".project-option").forEach((option) => {
       const optionId = option.dataset.projectId || "";
       const checked = optionId === String(currentProjectId) || (optionId === "" && currentProjectId === 0);
@@ -78,6 +89,8 @@ export default class extends Controller {
     this.pickerTarget.classList.add("hidden");
     this.searchTarget.value = "";
     this.currentFocusIndex = -1;
+    const levels = this.element.querySelector("[data-controller~=project-levels]");
+    if (levels) this.application.getControllerForElementAndIdentifier(levels, "project-levels")?.reset();
 
     // Remove event listeners
     document.removeEventListener("click", this.boundHandleClickOutside);
@@ -105,7 +118,8 @@ export default class extends Controller {
     // Debounce the filtering
     this.filterDebounceTimeout = setTimeout(() => {
       const query = this.searchTarget.value.trim().toLowerCase();
-      const projectOptions = this.projectListTarget.querySelectorAll(".project-option");
+      // Search covers the current level only
+      const projectOptions = this.activeOptions();
 
       if (query === "") {
         // Show all projects
@@ -158,8 +172,24 @@ export default class extends Controller {
     }
   }
 
+  // Rows (projects, or teams on the teams level) of the level currently shown
+  activeOptions() {
+    return Array.from(
+      this.projectListTarget.querySelectorAll("[data-project-level]:not(.hidden) :is(.project-option, .level-option)"),
+    );
+  }
+
   getVisibleOptions() {
-    return Array.from(this.projectListTarget.querySelectorAll(".project-option:not(.hidden)"));
+    return this.activeOptions().filter((el) => !el.classList.contains("hidden"));
+  }
+
+  // Drilled in or back: start the new level unfiltered
+  levelChanged() {
+    this.searchTarget.value = "";
+    this.currentFocusIndex = -1;
+    this.activeOptions().forEach((el) => el.classList.remove("hidden", "bg-hover-highlight"));
+    this.updateEmptyState(this.activeOptions());
+    this.searchTarget.focus();
   }
 
   updateFocus(options) {

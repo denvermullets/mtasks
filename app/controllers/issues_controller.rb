@@ -42,7 +42,7 @@ class IssuesController < ApplicationController
     @team = current_team
     prefill = params.slice(:lane_id, :project_id).permit(:lane_id, :project_id).compact_blank
     @issue = current_team.issues.new(prefill.merge(assignee: Current.user))
-    @issue.nest_under(params[:parent_issue_id])
+    @issue.nest_under(params[:parent_issue_id], eligible_projects: Current.user.eligible_projects)
     @return_to = navigation_return_path
     load_form_collections
   end
@@ -70,10 +70,9 @@ class IssuesController < ApplicationController
 
   def update
     load_form_collections
-    return render_refused_update if issue_params_refused?
+    return render_invalid_references if issue_params_refused? || !form_references_valid?(@issue, issue_params)
 
-    @issue.assign_attributes_touching_labels(issue_params.except(:files))
-    @issue.apply_lane_timestamps!
+    assign_update_attributes
 
     if @issue.save
       attach_new_files(@issue, issue_params[:files])
@@ -109,6 +108,12 @@ class IssuesController < ApplicationController
 
   private
 
+  def assign_update_attributes
+    @issue.assign_attributes_touching_labels(issue_params.except(:files))
+    @issue.apply_lane_timestamps!
+    IssueAssigneeDrop.call(@issue)
+  end
+
   def search_issues
     issues = current_team.issues.not_archived.includes(:lane)
     issues = issues.where.not(id: params[:exclude_id]) if params[:exclude_id].present?
@@ -123,14 +128,6 @@ class IssuesController < ApplicationController
     redirect_to root_path, alert: 'Issue not found.'
   end
 
-  def render_invalid_new
-    @issue.errors.add(:project_id, 'is not a project you can use') unless create_project_allowed?
-    @team = current_team
-    @return_to = navigation_return_path
-    load_form_collections
-    render :new, status: :unprocessable_entity
-  end
-
   def authorize_issue_modification!
     # Allow any team member to update issues for inline editing
     return if current_team.users.include?(Current.user)
@@ -139,6 +136,11 @@ class IssuesController < ApplicationController
     return if (@issue.creator == Current.user || team_admin?(@issue.team)) && action_name.in?(%w[edit destroy])
 
     redirect_to team_issue_path(@issue.team, @issue), alert: 'You do not have permission to modify this issue.'
+  end
+
+  # Lanes and labels must come from the home team; the assignee from home team plus project's team.
+  def render_invalid_references
+    render :edit, status: :unprocessable_entity
   end
 
   def redirect_after_create

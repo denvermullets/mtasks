@@ -5,6 +5,14 @@ module IssueRelationGuards
 
   private
 
+  def render_invalid_new
+    @issue.errors.add(:project_id, 'is not a project you can use') unless create_project_allowed?
+    @team = current_team
+    @return_to = navigation_return_path
+    load_form_collections
+    render :new, status: :unprocessable_entity
+  end
+
   def require_home_team_member!
     return if @issue.home_team_member?(Current.user)
 
@@ -41,9 +49,5 @@ module IssueRelationGuards
     return true if parent_id.nil? || parent_id.to_i == @issue.parent_issue_id
 
     @issue.home_team_member?(Current.user) && @issue.team.issues.exists?(id: parent_id)
-  end
-
-  def render_refused_update
-    render :edit, status: :unprocessable_entity
   end
 end

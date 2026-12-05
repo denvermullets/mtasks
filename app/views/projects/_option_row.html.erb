@@ -1,0 +1,10 @@
+<%# One project row in the picker. Other teams' projects read "KEY · Name" relative to home_team. %>
+<% label = project_label(project, home_team) %>
+<button type="button"
+        data-action="click-><%= action %>"
+        data-project-id="<%= project.id %>"
+        data-project-name="<%= label %>"
+        class="<%= row_class %>">
+  <span class="w-4 text-accent <%= 'invisible' unless project.id == current_project_id.to_i %>" data-project-check>✓</span>
+  <span><%= label %></span>
+</button>

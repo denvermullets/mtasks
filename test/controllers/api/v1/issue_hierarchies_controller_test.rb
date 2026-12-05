@@ -4,6 +4,7 @@ module Api
   module V1
     class IssueHierarchiesControllerTest < ActionDispatch::IntegrationTest
       setup do
+        setup_cross_team_api
         @user = User.create!(name: 'API User', email: 'api_hierarchy@example.com', password: 'password')
         @workspace = Workspace.create!(name: 'API Workspace', owner: @user)
         @team = @workspace.teams.create!(name: 'API Team', identifier: 'AHT')
@@ -58,6 +59,18 @@ module Api
 
       def create_issue(title, parent: nil)
         @team.issues.create!(title: title, lane: @backlog, creator: @user, parent_issue: parent)
+      end
+
+      test 'B-scoped token reads hierarchy of a cross-team issue' do
+        get api_v1_team_issue_hierarchy_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :success
+        get api_v1_team_issue_hierarchy_path(@xt_team_a, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
+        get api_v1_team_issue_hierarchy_path(@xt_team_b, @xt_other), headers: @xt_bob_headers
+        assert_response :not_found
+        xt_remove_from_project_b
+        get api_v1_team_issue_hierarchy_path(@xt_team_b, @xt_issue), headers: @xt_bob_headers
+        assert_response :not_found
       end
     end
   end

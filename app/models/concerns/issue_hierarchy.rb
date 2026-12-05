@@ -28,13 +28,15 @@ module IssueHierarchy
   end
 
   # Makes this (new) issue a sub-issue of the team's issue `parent_id`, starting it in the
-  # parent's project. A blank or unknown id (including another team's issue) is a no-op.
-  def nest_under(parent_id)
+  # parent's project when the creator may use it (`eligible_projects`; otherwise it starts with
+  # no project, so copying can't bypass the eligibility rule). A blank or unknown id (including another team's
+  # issue) is a no-op.
+  def nest_under(parent_id, eligible_projects:)
     parent = team.issues.find_by(id: parent_id) if parent_id.present?
     return unless parent
 
     self.parent_issue = parent
-    self.project_id ||= parent.project_id
+    self.project_id ||= parent.project_id if parent.project_id && eligible_projects.exists?(id: parent.project_id)
   end
 
   private

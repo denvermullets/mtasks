@@ -33,6 +33,12 @@ class Team < ApplicationRecord
     Issue.where(team_id: id).or(Issue.where(project_id: projects.select(:id)))
   end
 
+  # Projects offered by the issue list's project filter and group-by: the team's own projects plus
+  # any other team's project that holds at least one of this team's issues.
+  def filterable_projects
+    Project.where(team_id: id).or(Project.where(id: issues.where.not(project_id: nil).select(:project_id)))
+  end
+
   # Scopes
   scope :archived, -> { where.not(archived_at: nil) }
   scope :not_archived, -> { where(archived_at: nil) }

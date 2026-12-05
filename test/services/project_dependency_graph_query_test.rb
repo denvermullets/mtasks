@@ -25,6 +25,19 @@ class ProjectDependencyGraphQueryTest < ActiveSupport::TestCase
     assert_equal 4, result.edges.size
   end
 
+  test "includes other teams' issues filed in the project, with their edges" do
+    other_team = @workspace.teams.create!(name: 'Other Graph Team', identifier: 'OGT')
+    lane = other_team.lanes.create!(name: 'Backlog', position: 0)
+    foreign = other_team.issues.create!(title: 'Foreign', lane: lane, creator: @user, project: @project)
+    second = other_team.issues.create!(title: 'Second', lane: lane, creator: @user, project: @project)
+    block(foreign, second)
+
+    result = ProjectDependencyGraphQuery.call(project: @project)
+
+    assert_equal [[foreign], [second]], result.columns
+    assert_equal [{ from_id: foreign.id, to_id: second.id, kind: 'blocks' }], result.edges
+  end
+
   test 'pulls in directly linked issues from other projects and keeps unlinked ones' do
     outside = create_issue('Outside', project: @other_project)
     inside = create_issue('Inside')
