@@ -120,6 +120,46 @@ module Api
         assert_empty JSON.parse(response.body)
       end
 
+      test 'a deleted cross-team issue in this team project also tombstones in this feed, with its comments' do
+        project = @team.projects.create!(name: 'P')
+        issue = @other_team.issues.create!(title: 'X', lane: @other_lane, creator: @user, project: project)
+        comment = issue.comments.create!(body: 'hi', user: @user)
+        issue.destroy!
+
+        get api_v1_team_deleted_path(@team), headers: @headers
+        pairs = JSON.parse(response.body).map { |e| e.values_at('record_type', 'record_id') }
+        assert_includes pairs, ['Issue', issue.id]
+        assert_includes pairs, ['Comment', comment.id]
+
+        get api_v1_team_deleted_path(@other_team), headers: @headers
+        pairs = JSON.parse(response.body).map { |e| e.values_at('record_type', 'record_id') }
+        assert_includes pairs, ['Issue', issue.id]
+        assert_includes pairs, ['Comment', comment.id]
+      end
+
+      test 'a deleted comment on a cross-team issue in this team project appears' do
+        project = @team.projects.create!(name: 'P')
+        issue = @other_team.issues.create!(title: 'X', lane: @other_lane, creator: @user, project: project)
+        comment = issue.comments.create!(body: 'hi', user: @user)
+        comment.destroy!
+
+        get api_v1_team_deleted_path(@team), headers: @headers
+
+        pairs = JSON.parse(response.body).map { |e| e.values_at('record_type', 'record_id') }
+        assert_equal [['Comment', comment.id]], pairs
+      end
+
+      test 'deleted issues that never sat in this team project do not appear' do
+        project = @other_team.projects.create!(name: 'OP')
+        issue = @other_team.issues.create!(title: 'X', lane: @other_lane, creator: @user, project: project)
+        issue.comments.create!(body: 'hi', user: @user)
+        issue.destroy!
+
+        get api_v1_team_deleted_path(@team), headers: @headers
+
+        assert_empty JSON.parse(response.body)
+      end
+
       test 'team outside the user is 404' do
         stranger = Team.create!(workspace: @workspace, name: 'S', identifier: 'ADS')
 

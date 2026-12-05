@@ -543,6 +543,62 @@ module Api
         assert_match(/circular/, response.body)
         assert_nil @issue.reload.parent_issue_id
       end
+
+      # Project payload carries the project's team
+      test 'show serialises the project with its team' do
+        project = @team.projects.create!(name: 'Same Team Proj')
+        @issue.update!(project: project)
+
+        get api_v1_team_issue_path(@team, @issue), headers: @headers
+
+        assert_equal({ 'id' => project.id, 'name' => 'Same Team Proj', 'team' => { 'id' => @team.id, 'key' => 'APT' } },
+                     JSON.parse(response.body)['project'])
+      end
+
+      test 'show serialises a cross-team issue project as the other team' do
+        other_team = @workspace.teams.create!(name: 'Team B', identifier: 'TMB')
+        other_project = other_team.projects.create!(name: 'B Proj')
+        @issue.update_columns(project_id: other_project.id)
+
+        get api_v1_team_issue_path(@team, @issue), headers: @headers
+
+        expected = { 'id' => other_project.id, 'name' => 'B Proj', 'team' => { 'id' => other_team.id, 'key' => 'TMB' } }
+        assert_equal expected, JSON.parse(response.body)['project']
+      end
+
+      test 'issue with no project still serialises project as null' do
+        get api_v1_team_issue_path(@team, @issue), headers: @headers
+
+        assert_nil JSON.parse(response.body)['project']
+      end
+
+      test 'list rows include project team without N+1 queries' do
+        other_team = @workspace.teams.create!(name: 'Team B', identifier: 'TMB')
+        build = lambda do |n|
+          n.times do |i|
+            proj = (i.even? ? @team : other_team).projects.create!(name: "P#{n}-#{i}")
+            issue = @team.issues.create!(title: "I#{n}-#{i}", lane: @backlog, creator: @user)
+            issue.update_columns(project_id: proj.id)
+          end
+        end
+        count_queries = lambda do
+          count = 0
+          counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+          ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+            get api_v1_team_issues_path(@team), headers: @headers
+          end
+          count
+        end
+
+        build.call(2)
+        small = count_queries.call
+        build.call(6)
+        large = count_queries.call
+
+        assert_equal small, large
+        rows = JSON.parse(response.body).select { |r| r['project'] }
+        assert_includes rows.map { |r| r['project']['team']['key'] }, 'TMB'
+      end
     end
   end
 end
