@@ -219,7 +219,8 @@ module Api
 
         json = JSON.parse(response.body)
         assert_equal [{ 'id' => @issue_b.id, 'identifier' => @issue_b.identifier, 'title' => 'Issue B',
-                        'dependency_id' => related.id, 'direction' => 'relates' }], json['related_issues']
+                        'accessible' => true, 'dependency_id' => related.id, 'direction' => 'relates' }],
+                     json['related_issues']
         assert_equal([[issue_c.id, 'duplicates']], json['duplicates'].map { |d| [d['id'], d['direction']] })
         assert_empty json['blocking_issues']
         assert_empty json['blocked_issues']

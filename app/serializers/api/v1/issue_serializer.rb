@@ -1,9 +1,25 @@
 module Api
   module V1
     class IssueSerializer
-      def initialize(issue, detailed: false)
+      # One access check for a whole list of issues (a single query), to pass as related_access: to each
+      # serializer so list endpoints don't query per issue.
+      def self.related_access_for(issues, reader_team)
+        RelatedIssueAccess.new(reader_team, issues.flat_map { |issue| related_issues_of(issue) })
+      end
+
+      def self.related_issues_of(issue)
+        [issue.parent_issue, *issue.sub_issues, *issue.blocked_dependencies.map(&:blocking_issue),
+         *issue.blocking_dependencies.map(&:blocked_issue), *issue.outgoing_links.map(&:blocked_issue),
+         *issue.incoming_links.map(&:blocking_issue)]
+      end
+
+      # reader_team is the team whose reachable issues the reader may open. Related issues outside
+      # it are reduced to a stub (see #related_entry). Without one, every entry is accessible.
+      def initialize(issue, detailed: false, reader_team: nil, related_access: nil)
         @issue = issue
         @detailed = detailed
+        @reader_team = reader_team
+        @related_access = related_access
       end
 
       def as_json
@@ -43,7 +59,7 @@ module Api
       def detail_json
         {
           description: @issue.description,
-          parent_issue: serialize_record(@issue.parent_issue, :identifier),
+          parent_issue: serialize_parent,
           # Direct sub-issues only; GET .../issues/:id/hierarchy returns the whole tree.
           sub_issues: serialize_sub_issues,
           # Each entry carries the IssueDependency record id (dependency_id) so it can be removed.
@@ -76,18 +92,45 @@ module Api
         { id: project.id, name: project.name, team: { id: project.team_id, key: project.team.identifier } }
       end
 
+      def serialize_parent
+        parent = @issue.parent_issue
+        return nil unless parent
+
+        related_entry(parent) { { id: parent.id, identifier: parent.identifier, title: parent.title } }
+      end
+
+      # Related issues the reader can't open collapse to identity only (no title, no lane).
+      def related_entry(issue)
+        return { id: issue.id, identifier: issue.identifier, title: nil, accessible: false } unless openable?(issue)
+
+        yield.merge(accessible: true)
+      end
+
+      def openable?(issue)
+        return true unless @reader_team
+
+        related_access.openable?(issue)
+      end
+
+      def related_access
+        @related_access ||= self.class.related_access_for([@issue], @reader_team)
+      end
+
       def serialize_sub_issues
         # show/by_identifier don't go through detail_preloads; the preloader is a no-op when the
         # list endpoint already loaded these. Filter and sort in Ruby to keep it one query.
         ActiveRecord::Associations::Preloader.new(records: [@issue], associations: { sub_issues: %i[team lane] }).call
         @issue.sub_issues.reject(&:archived_at).sort_by(&:team_number).map do |sub_issue|
-          { id: sub_issue.id, identifier: sub_issue.identifier, title: sub_issue.title,
-            lane: serialize_record(sub_issue.lane, :name) }
+          related_entry(sub_issue) do
+            { id: sub_issue.id, identifier: sub_issue.identifier, title: sub_issue.title,
+              lane: serialize_record(sub_issue.lane, :name) }
+          end
         end
       end
 
       def serialize_dependency_issue(dependency, issue)
-        { id: issue.id, identifier: issue.identifier, title: issue.title, dependency_id: dependency.id }
+        related_entry(issue) { { id: issue.id, identifier: issue.identifier, title: issue.title } }
+          .merge(dependency_id: dependency.id)
       end
 
       def links_of(links, kind)
