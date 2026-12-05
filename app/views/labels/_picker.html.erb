@@ -9,6 +9,8 @@
   issue_id = issue&.id || 0
   team = local_assigns[:team] || issue&.team
   team_id = team&.id
+  # Set when the labels belong to another team than the one whose URLs save the change.
+  home_team = local_assigns[:home_team]
   labels ||= team.labels
   # In shared mode no issue is bound, so nothing is pre-checked server-side;
   # the controller sets checkbox state per hovered card at open time.
@@ -16,8 +18,9 @@
 
   # Get frequently used and all labels. Memoized per-request: these are team-wide
   # and identical for every row, so we avoid re-running the aggregates per issue.
-  frequently_used_labels = (@_picker_frequently_used_labels ||= labels.frequently_used.to_a)
-  all_labels = (@_picker_all_labels_by_usage ||= labels.by_usage.to_a)
+  memo_key = home_team&.id || team_id
+  frequently_used_labels = ((@_picker_frequently_used_labels ||= {})[memo_key] ||= labels.frequently_used.to_a)
+  all_labels = ((@_picker_all_labels_by_usage ||= {})[memo_key] ||= labels.by_usage.to_a)
 %>
 
 <div data-controller="label-picker"
@@ -26,6 +29,7 @@
      data-label-picker-context-value="<%= context %>"
      data-label-picker-current-labels-value="<%= current_label_ids.to_json %>"
      <%= 'data-shared-picker="label"'.html_safe if shared %>
+     <%= tag.attributes(data: { home_team_id: home_team.id, label_picker_creatable_value: false }) if home_team %>
      class="hidden fixed z-50 w-80 bg-context-foreground border-2 border-stroke rounded-md shadow-2xl"
      data-label-picker-target="picker">
 
@@ -52,7 +56,7 @@
       <button type="button"
               data-action="click->label-picker#createAndToggleLabel"
               data-label-picker-target="createButton"
-              class="w-full text-left px-3 py-2 text-sm text-accent hover:bg-hover-highlight transition-colors flex items-center gap-2">
+              class="w-full text-left px-3 py-2 text-sm text-accent hover:bg-hover-highlight transition-colors cursor-pointer flex items-center gap-2">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
         </svg>
