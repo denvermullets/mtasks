@@ -40,7 +40,7 @@ class IssuesController < ApplicationController
     @team = current_team
     prefill = params.slice(:lane_id, :project_id).permit(:lane_id, :project_id).compact_blank
     @issue = current_team.issues.new(prefill.merge(assignee: Current.user))
-    @issue.nest_under(params[:parent_issue_id])
+    @issue.nest_under(params[:parent_issue_id], eligible_projects: Current.user.eligible_projects)
     @return_to = navigation_return_path
     load_form_collections
   end
