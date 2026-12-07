@@ -11,7 +11,7 @@ module Api
       # No host_id registers a new Host; an owned host_id rotates that Host's token.
       def create
         host = params[:host_id].present? ? current_user.hosts.find_by(id: params[:host_id]) : current_user.hosts.new
-        return render_not_found unless host
+        return render_not_found('Host not found') unless host
 
         status = host.persisted? ? :ok : :created
         token = Hosts::IssueToken.call(host: host)
@@ -20,17 +20,13 @@ module Api
 
       def destroy
         host = current_user.hosts.find_by(id: params[:id])
-        return render_not_found unless host
+        return render_not_found('Host not found') unless host
 
         host.remove!
         head :no_content
       end
 
       private
-
-      def render_not_found
-        render json: { error: 'Not Found', message: 'Host not found' }, status: :not_found
-      end
 
       def required_scope
         action_name == 'index' ? 'device' : super

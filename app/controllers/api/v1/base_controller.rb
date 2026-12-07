@@ -64,7 +64,7 @@ module Api
         @current_team = accessible_teams.find_by(id: params[:team_id])
         return if @current_team
 
-        render json: { error: 'Not Found', message: 'Team not found or access denied' }, status: :not_found
+        render_not_found('Team not found or access denied')
       end
 
       # Ids a client sends for related records are only checked by the database for existence, not
@@ -98,8 +98,7 @@ module Api
       end
 
       def render_foreign_team_references(keys)
-        render json: { error: 'Unprocessable Entity', errors: keys.map { |k| foreign_reference_message(k) } },
-               status: :unprocessable_entity
+        render_unprocessable(keys.map { |k| foreign_reference_message(k) })
       end
 
       def configure_paper_trail_whodunnit
@@ -121,14 +120,20 @@ module Api
 
         Time.iso8601(value.to_s)
       rescue ArgumentError
-        render json: { error: 'Unprocessable Entity', errors: ["#{name} must be an ISO8601 timestamp"] },
-               status: :unprocessable_entity
+        render_unprocessable(["#{name} must be an ISO8601 timestamp"])
         nil
       end
 
       def render_validation_errors(record)
-        render json: { error: 'Unprocessable Entity', errors: record.errors.full_messages },
-               status: :unprocessable_entity
+        render_unprocessable(record.errors.full_messages)
+      end
+
+      def render_unprocessable(messages)
+        render json: { error: 'Unprocessable Entity', errors: Array(messages) }, status: :unprocessable_entity
+      end
+
+      def render_not_found(message = 'Not found')
+        render json: { error: 'Not Found', message: message }, status: :not_found
       end
     end
   end

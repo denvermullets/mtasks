@@ -8,6 +8,11 @@ module Api
       skip_before_action :authorize_api_token_scope!, only: :exchange
       skip_before_action :configure_paper_trail_whodunnit, only: :exchange
 
+      # The code is the only credential here, so cap guesses per IP.
+      rate_limit to: 10, within: 1.minute, only: :exchange, with: lambda {
+        render json: { error: 'Too Many Requests', message: 'Try again later' }, status: :too_many_requests
+      }
+
       def create
         record, raw = DeviceExchangeCode.mint_for(current_user)
         render json: { code: raw, expires_at: record.expires_at.utc.iso8601 }, status: :created

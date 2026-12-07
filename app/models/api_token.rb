@@ -66,14 +66,6 @@ class ApiToken < ApplicationRecord
     scopes.intersect?(EXCLUSIVE_SCOPES)
   end
 
-  def host_token?
-    scopes == %w[host]
-  end
-
-  def device_token?
-    scopes == %w[device]
-  end
-
   def allows_team?(team)
     return true unless team_scoped?
 

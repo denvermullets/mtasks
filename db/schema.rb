@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -187,7 +187,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.bigint "host_id", null: false
     t.string "terminal_id", null: false
     t.string "state", null: false
-    t.datetime "last_pushed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["host_id", "terminal_id"], name: "index_host_terminals_on_host_id_and_terminal_id", unique: true
@@ -646,6 +645,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["workspace_id"], name: "index_teams_on_workspace_id"
   end
 
+  create_table "terminal_push_claims", force: :cascade do |t|
+    t.bigint "host_id", null: false
+    t.string "terminal_id", null: false
+    t.datetime "pushed_at", null: false
+    t.index ["host_id", "terminal_id"], name: "index_terminal_push_claims_on_host_id_and_terminal_id", unique: true
+    t.index ["host_id"], name: "index_terminal_push_claims_on_host_id"
+  end
+
   create_table "user_preferences", force: :cascade do |t|
     t.string "completed_filter"
     t.datetime "created_at", null: false
@@ -796,6 +803,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   add_foreign_key "team_vektis_integrations", "users", column: "connected_by_user_id"
   add_foreign_key "teams", "users", column: "owner_id"
   add_foreign_key "teams", "workspaces"
+  add_foreign_key "terminal_push_claims", "hosts"
   add_foreign_key "user_preferences", "teams"
   add_foreign_key "user_preferences", "users"
   add_foreign_key "workspaces", "users", column: "owner_id"

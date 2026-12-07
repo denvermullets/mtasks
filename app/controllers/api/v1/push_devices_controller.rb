@@ -16,6 +16,12 @@ module Api
           device.hosts = hosts
         end
         head :no_content
+      rescue ActiveRecord::RecordNotUnique
+        # Two first registrations for one token raced; the loser now finds the winner's row.
+        raise if @retried
+
+        @retried = true
+        retry
       end
 
       private
@@ -24,10 +30,6 @@ module Api
         PushDevice.find_or_initialize_by(api_token: @current_api_token).tap do |device|
           device.assign_attributes(user: current_user, apns_token: params[:apns_token].to_s.presence)
         end
-      end
-
-      def render_unprocessable(message)
-        render json: { error: 'Unprocessable Entity', errors: [message] }, status: :unprocessable_entity
       end
 
       def required_scope

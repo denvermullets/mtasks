@@ -6,23 +6,25 @@ class HostNeedsYouPushJob < ApplicationJob
 
   def perform(host_id, terminal_ids)
     host = Host.find_by(id: host_id)
-    return unless host
+    return unless host && Apns::Client.configured?
 
-    devices = PushDevice.joins(:push_device_hosts).where(push_device_hosts: { host_id: host.id })
-                        .where.not(apns_token: [nil, '']).distinct.to_a
+    devices = host.push_devices.deliverable.to_a
     return if devices.empty?
 
-    host.host_terminals.where(terminal_id: terminal_ids).find_each do |terminal|
-      next unless terminal.claim_push
-
-      devices.each { |device| push(device, host, terminal) }
+    reported = host.host_terminals.where(terminal_id: terminal_ids).pluck(:terminal_id)
+    TerminalPushClaim.claim(host, reported).each do |terminal_id|
+      devices.each { |device| push(device, host, terminal_id) }
     end
   end
 
   private
 
-  def push(device, host, terminal)
-    response = Apns::Client.deliver(apns_token: device.apns_token, host_id: host.id, terminal_id: terminal.terminal_id)
-    device.update!(apns_token: nil) if response && Apns::Client::BAD_TOKEN_STATUSES.include?(response.status.to_s)
+  # One phone failing must not stop the rest, and must not fail the job: a retry would find the
+  # cap already claimed and push nothing.
+  def push(device, host, terminal_id)
+    response = Apns::Client.deliver(apns_token: device.apns_token, host_id: host.id, terminal_id: terminal_id)
+    device.update!(apns_token: nil) if Apns::Client.dead_token?(response)
+  rescue StandardError => e
+    Rails.logger.error("[HostNeedsYouPushJob] push to device #{device.id} failed: #{e.class}: #{e.message}")
   end
 end

@@ -4,13 +4,25 @@ module Apns
   # Tests set `connection` to a fake.
   module Client
     ALERT = 'A Terminal needs you'.freeze
-    BAD_TOKEN_STATUSES = %w[400 410].freeze
+    DEAD_TOKEN_REASONS = %w[BadDeviceToken DeviceTokenNotForTopic].freeze
 
     class << self
       attr_writer :connection
 
       def configured?
         @connection.present? || credentials[:key].present?
+      end
+
+      # APNs says the token will never work again: 410, or a 400 naming the token (other 400s are
+      # about the payload or topic and say nothing about this device).
+      def dead_token?(response)
+        return false unless response
+
+        status = response.status.to_s
+        return true if status == '410'
+
+        body = response.body
+        status == '400' && body.is_a?(Hash) && DEAD_TOKEN_REASONS.include?(body['reason'])
       end
 
       # Returns the Apnotic response (or nil when unconfigured).

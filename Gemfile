@@ -3,6 +3,7 @@ source "https://rubygems.org"
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
 gem "rails", "~> 8.1.4.1"
 
+gem "apnotic", "~> 1.8"
 gem "aws-sdk-s3", require: false
 gem "bcrypt", "~> 3.1.22"
 gem "bootsnap", require: false
@@ -47,5 +48,3 @@ group :test do
   gem "selenium-webdriver"
   gem "webmock", require: false
 end
-
-gem "apnotic", "~> 1.8"

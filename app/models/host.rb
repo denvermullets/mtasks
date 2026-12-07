@@ -10,6 +10,8 @@ class Host < ApplicationRecord
   belongs_to :api_token, optional: true
   has_many :host_terminals, dependent: :delete_all
   has_many :push_device_hosts, dependent: :delete_all
+  has_many :push_devices, through: :push_device_hosts
+  has_many :terminal_push_claims, dependent: :delete_all
 
   validates :status, inclusion: { in: STATUSES }
 

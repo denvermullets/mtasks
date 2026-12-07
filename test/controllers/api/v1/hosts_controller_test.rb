@@ -247,12 +247,80 @@ module Api
 
       # --- notify / push enqueue ---
 
-      test 'notify enqueues one push job naming only reported terminals' do
+      test 'notify enqueues one push job naming reported terminals' do
         host, raw = register_host
         assert_enqueued_with(job: HostNeedsYouPushJob, args: [host.id, %w[t2]]) do
-          report(host, raw, notify: %w[t2 ghost])
+          report(host, raw, notify: %w[t2])
         end
         assert_response :success
+      end
+
+      test 'notify must be a list of strings naming reported terminals' do
+        host, raw = register_host
+        [%w[t2 ghost], [1], 't2', { 'a' => 'b' }].each do |bad|
+          assert_no_enqueued_jobs(only: HostNeedsYouPushJob) { report(host, raw, notify: bad) }
+          assert_response :unprocessable_entity, bad.inspect
+        end
+      end
+
+      test 'host_id is required in the body' do
+        host, raw = register_host
+        body = { protocol_version: 1, status: 'online', terminals: [] }
+        put state_api_v1_host_path(host), params: body.to_json, headers: host_headers(raw)
+        assert_response :unprocessable_entity
+      end
+
+      test 'terminal ids must be strings of at most 128 characters and at most 1000 terminals' do
+        host, raw = register_host
+        report(host, raw, terminals: [{ id: 1, state: 'idle' }])
+        assert_response :unprocessable_entity
+        report(host, raw, terminals: [{ id: 'x' * 129, state: 'idle' }])
+        assert_response :unprocessable_entity
+        report(host, raw, terminals: [{ id: 'x' * 128, state: 'idle' }])
+        assert_response :success
+        report(host, raw, terminals: Array.new(1001) { |i| { id: "t#{i}", state: 'idle' } })
+        assert_response :unprocessable_entity
+        report(host, raw, terminals: Array.new(1000) { |i| { id: "t#{i}", state: 'idle' } })
+        assert_response :success
+        assert_equal 1000, host.host_terminals.count
+      end
+
+      test 'a revoked host token is refused' do
+        host, raw = register_host
+        ApiToken.authenticate(raw).revoke!
+        report(host, raw)
+        assert_response :unauthorized
+      end
+
+      test 'two needs-you reports for one terminal within 60 seconds push only once' do
+        host, raw = register_host
+        phone = device_for(@user)
+        device = PushDevice.create!(user: @user, api_token: phone, apns_token: 'tok-1')
+        device.push_device_hosts.create!(host: host)
+        fake = Class.new do
+          attr_reader :sent
+
+          def initialize = @sent = []
+
+          def push(notification)
+            @sent << notification
+            Struct.new(:ok?, :status, :body).new(true, '200', nil)
+          end
+        end.new
+        Apns::Client.connection = fake
+
+        perform_enqueued_jobs do
+          report(host, raw, notify: %w[t2])
+          report(host, raw, notify: %w[t2])
+        end
+        assert_equal 1, fake.sent.size
+
+        travel 61.seconds do
+          perform_enqueued_jobs { report(host, raw, notify: %w[t2]) }
+        end
+        assert_equal 2, fake.sent.size
+      ensure
+        Apns::Client.connection = nil
       end
 
       test 'no job is enqueued when notify is empty' do

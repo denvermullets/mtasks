@@ -49,6 +49,31 @@ module Api
         assert_response :unprocessable_entity
       end
 
+      test 'a concurrent first registration that loses the insert race still succeeds' do
+        calls = 0
+        user = @user
+        device = @device
+        original = PushDevice.method(:find_or_initialize_by)
+        PushDevice.define_singleton_method(:find_or_initialize_by) do |attrs|
+          calls += 1
+          if calls == 1
+            create!(user: user, api_token: device, apns_token: 'winner')
+            new(attrs)
+          else
+            original.call(attrs)
+          end
+        end
+        begin
+          put api_v1_push_device_path, params: { apns_token: 'loser', host_ids: [@host.id] }.to_json,
+                                       headers: headers_for(@device)
+        ensure
+          PushDevice.singleton_class.remove_method(:find_or_initialize_by)
+        end
+        assert_response :success
+        assert_equal 1, PushDevice.where(api_token: @device).count
+        assert_equal 'loser', PushDevice.find_by!(api_token: @device).apns_token
+      end
+
       test 'user and host tokens cannot manage push registration' do
         [ApiToken.generate_for(@user), ApiToken.generate_for(@user, scopes: %w[host])].each do |t|
           put api_v1_push_device_path, params: { apns_token: 'a', host_ids: [] }.to_json, headers: headers_for(t)
