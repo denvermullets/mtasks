@@ -47,3 +47,5 @@ group :test do
   gem "selenium-webdriver"
   gem "webmock", require: false
 end
+
+gem "apnotic", "~> 1.8"

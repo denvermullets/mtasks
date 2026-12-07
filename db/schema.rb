@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -145,6 +145,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
     t.index ["team_id"], name: "index_decisions_on_team_id"
   end
 
+  create_table "device_exchange_codes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "code_digest", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "used_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code_digest"], name: "index_device_exchange_codes_on_code_digest", unique: true
+    t.index ["user_id"], name: "index_device_exchange_codes_on_user_id"
+  end
+
   create_table "github_installations", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
@@ -170,6 +181,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
     t.index ["github_installation_id"], name: "idx_on_github_installation_id_f25fecf4b0"
     t.index ["team_id", "github_installation_id", "github_repo_full_name"], name: "index_gh_repo_subs_on_team_installation_repo", unique: true
     t.index ["team_id"], name: "index_github_repository_subscriptions_on_team_id"
+  end
+
+  create_table "host_terminals", force: :cascade do |t|
+    t.bigint "host_id", null: false
+    t.string "terminal_id", null: false
+    t.string "state", null: false
+    t.datetime "last_pushed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["host_id", "terminal_id"], name: "index_host_terminals_on_host_id_and_terminal_id", unique: true
+    t.index ["host_id"], name: "index_host_terminals_on_host_id"
+  end
+
+  create_table "hosts", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "api_token_id"
+    t.integer "protocol_version"
+    t.string "status", default: "offline", null: false
+    t.datetime "reported_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["api_token_id"], name: "index_hosts_on_api_token_id"
+    t.index ["user_id"], name: "index_hosts_on_user_id"
   end
 
   create_table "hourglass_channel_subscriptions", force: :cascade do |t|
@@ -475,6 +509,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
     t.index ["github_repository_subscription_id"], name: "index_pull_requests_on_github_repository_subscription_id"
   end
 
+  create_table "push_device_hosts", force: :cascade do |t|
+    t.bigint "push_device_id", null: false
+    t.bigint "host_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["host_id"], name: "index_push_device_hosts_on_host_id"
+    t.index ["push_device_id", "host_id"], name: "index_push_device_hosts_on_push_device_id_and_host_id", unique: true
+    t.index ["push_device_id"], name: "index_push_device_hosts_on_push_device_id"
+  end
+
+  create_table "push_devices", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "api_token_id", null: false
+    t.string "apns_token"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["api_token_id"], name: "index_push_devices_on_api_token_id", unique: true
+    t.index ["user_id"], name: "index_push_devices_on_user_id"
+  end
+
   create_table "recurring_issues", force: :cascade do |t|
     t.bigint "team_id", null: false
     t.bigint "creator_id"
@@ -672,9 +726,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   add_foreign_key "decisions", "projects"
   add_foreign_key "decisions", "teams"
   add_foreign_key "decisions", "users", column: "pinned_by_user_id"
+  add_foreign_key "device_exchange_codes", "users"
   add_foreign_key "github_installations", "workspaces"
   add_foreign_key "github_repository_subscriptions", "github_installations"
   add_foreign_key "github_repository_subscriptions", "teams"
+  add_foreign_key "host_terminals", "hosts"
+  add_foreign_key "hosts", "api_tokens"
+  add_foreign_key "hosts", "users"
   add_foreign_key "hourglass_channel_subscriptions", "hourglass_integrations"
   add_foreign_key "hourglass_channel_subscriptions", "teams"
   add_foreign_key "hourglass_integrations", "api_tokens", column: "callback_api_token_id"
@@ -718,6 +776,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   add_foreign_key "projects", "teams"
   add_foreign_key "projects", "users", column: "lead_id"
   add_foreign_key "pull_requests", "github_repository_subscriptions"
+  add_foreign_key "push_device_hosts", "hosts"
+  add_foreign_key "push_device_hosts", "push_devices"
+  add_foreign_key "push_devices", "api_tokens"
+  add_foreign_key "push_devices", "users"
   add_foreign_key "recurring_issues", "lanes", on_delete: :nullify
   add_foreign_key "recurring_issues", "projects", on_delete: :nullify
   add_foreign_key "recurring_issues", "teams"

@@ -1,5 +1,9 @@
 class ApiToken < ApplicationRecord
-  AVAILABLE_SCOPES = %w[read write].freeze
+  # host and device are exclusive: a token carrying one carries nothing else, and no endpoint outside
+  # its own accepts it. read/write is what the user-facing token UI offers.
+  EXCLUSIVE_SCOPES = %w[host device].freeze
+  USER_SCOPES = %w[read write].freeze
+  AVAILABLE_SCOPES = (USER_SCOPES + EXCLUSIVE_SCOPES).freeze
 
   # Team scope lives in api_token_teams now; the old single-team column was backfilled into it and
   # is dropped in a follow-up migration.
@@ -9,6 +13,7 @@ class ApiToken < ApplicationRecord
   # Only meaningful on one-time Hourglass bootstrap tokens: it names the workspace the handshake
   # creates the integration in. It is not an access scope; team access is decided by the team set.
   belongs_to :workspace, optional: true
+  has_one :push_device, dependent: :destroy
   has_many :api_token_teams, dependent: :delete_all
   has_many :scoped_teams, through: :api_token_teams, source: :team
 
@@ -21,7 +26,7 @@ class ApiToken < ApplicationRecord
 
   # teams: nil leaves the token unscoped (every team the user belongs to); any collection, even an
   # empty one, scopes it to exactly those teams.
-  def self.generate_for(user, name: 'API Token', teams: nil, scopes: AVAILABLE_SCOPES)
+  def self.generate_for(user, name: 'API Token', teams: nil, scopes: USER_SCOPES)
     raw = SecureRandom.base58(36)
     token = transaction do
       user.api_tokens.create!(
@@ -55,6 +60,18 @@ class ApiToken < ApplicationRecord
 
   def can_write?
     scopes.include?('write')
+  end
+
+  def exclusive?
+    scopes.intersect?(EXCLUSIVE_SCOPES)
+  end
+
+  def host_token?
+    scopes == %w[host]
+  end
+
+  def device_token?
+    scopes == %w[device]
   end
 
   def allows_team?(team)
@@ -102,8 +119,11 @@ class ApiToken < ApplicationRecord
   end
 
   def scopes_must_be_subset
-    return if scopes.is_a?(Array) && (scopes - AVAILABLE_SCOPES).empty?
+    unless scopes.is_a?(Array) && (scopes - AVAILABLE_SCOPES).empty?
+      return errors.add(:scopes, "must be a subset of #{AVAILABLE_SCOPES.join(', ')}")
+    end
+    return unless exclusive? && scopes.size > 1
 
-    errors.add(:scopes, "must be a subset of #{AVAILABLE_SCOPES.join(', ')}")
+    errors.add(:scopes, "#{EXCLUSIVE_SCOPES.join(' and ')} are exclusive and cannot be combined")
   end
 end

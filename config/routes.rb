@@ -147,6 +147,13 @@ Rails.application.routes.draw do
           constraints: { identifier: /[A-Z]+-\d+/ }
       post '/integrations/handshake', to: 'integrations#handshake'
       resources :direct_uploads, only: :create
+      resources :hosts, only: %i[index create destroy] do
+        put :state, on: :member, to: 'host_states#update'
+      end
+      resources :device_tokens, only: :create do
+        post :exchange, on: :collection
+      end
+      resource :push_device, only: :update
       get '/attachments/:id/download', to: 'attachment_downloads#show', as: :attachment_download
       resources :notifications, only: [:index] do
         member { patch :read }

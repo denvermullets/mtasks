@@ -1,0 +1,38 @@
+module Api
+  module V1
+    # The phone's own push registration: its APNs token and the Hosts it follows. Keyed by the
+    # device token, so each paired phone has exactly one registration.
+    class PushDevicesController < BaseController
+      def update
+        ids = Array(params[:host_ids]).uniq
+        hosts = current_user.hosts.where(id: ids)
+        return render_unprocessable('host_ids must be your own hosts') if hosts.size != ids.size
+
+        device = registration
+        return render_validation_errors(device) unless device.valid?(:register)
+
+        PushDevice.transaction do
+          device.save!
+          device.hosts = hosts
+        end
+        head :no_content
+      end
+
+      private
+
+      def registration
+        PushDevice.find_or_initialize_by(api_token: @current_api_token).tap do |device|
+          device.assign_attributes(user: current_user, apns_token: params[:apns_token].to_s.presence)
+        end
+      end
+
+      def render_unprocessable(message)
+        render json: { error: 'Unprocessable Entity', errors: [message] }, status: :unprocessable_entity
+      end
+
+      def required_scope
+        'device'
+      end
+    end
+  end
+end

@@ -15,7 +15,7 @@ module Api
         { 'Authorization' => "Bearer #{token.raw_token}", 'Content-Type' => 'application/json' }
       end
 
-      def issue_bootstrap(name: 'bootstrap', scopes: ApiToken::AVAILABLE_SCOPES, teams: [@team])
+      def issue_bootstrap(name: 'bootstrap', scopes: ApiToken::USER_SCOPES, teams: [@team])
         ApiTokens::Issuer.call(
           user: @user, workspace: @workspace, name: name, one_time_use: true, scopes: scopes, teams: teams
         )

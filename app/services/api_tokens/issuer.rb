@@ -1,6 +1,6 @@
 module ApiTokens
   class Issuer < Service
-    DEFAULT_SCOPES = ApiToken::AVAILABLE_SCOPES
+    DEFAULT_SCOPES = ApiToken::USER_SCOPES
 
     # workspace: only for one-time bootstrap tokens, naming where the handshake connects. teams: the
     # team set the token may reach (nil = unscoped, see ApiToken.generate_for).

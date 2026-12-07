@@ -5,7 +5,7 @@ class ApiTokensController < ApplicationController
   end
 
   def new
-    @api_token = ApiToken.new(scopes: ApiToken::AVAILABLE_SCOPES)
+    @api_token = ApiToken.new(scopes: ApiToken::USER_SCOPES)
     @teams = Current.user.teams.not_archived.order(:name)
   end
 

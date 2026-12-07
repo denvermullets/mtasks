@@ -3,6 +3,9 @@ class User < ApplicationRecord
 
   has_secure_password
   has_many :sessions, dependent: :destroy
+  # Declared before api_tokens: hosts hold a foreign key to their token and must go first.
+  has_many :hosts, dependent: :destroy
+  has_many :device_exchange_codes, dependent: :delete_all
   has_many :api_tokens, dependent: :destroy
 
   AVAILABLE_THEMES = %w[
