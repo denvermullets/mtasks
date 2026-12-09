@@ -12,11 +12,11 @@ class TerminalPushClaim < ApplicationRecord
     return [] if terminal_ids.empty?
 
     now = Time.current
-    values = terminal_ids.map { |id| sanitize_sql_array(['(?, ?, ?)', host.id, id, now]) }.join(', ')
-    sql = <<~SQL.squish
-      INSERT INTO terminal_push_claims (host_id, terminal_id, pushed_at) VALUES #{values}
+    sql = sanitize_sql_array([<<~SQL.squish, host.id, terminal_ids.map(&:to_s), now, now - PUSH_INTERVAL])
+      INSERT INTO terminal_push_claims (host_id, terminal_id, pushed_at)
+      SELECT ?, unnest(ARRAY[?]::varchar[]), ?
       ON CONFLICT (host_id, terminal_id) DO UPDATE SET pushed_at = EXCLUDED.pushed_at
-      WHERE terminal_push_claims.pushed_at <= #{connection.quote(now - PUSH_INTERVAL)}
+      WHERE terminal_push_claims.pushed_at <= ?
       RETURNING terminal_id
     SQL
     connection.select_values(sql)
