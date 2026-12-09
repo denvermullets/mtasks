@@ -154,6 +154,7 @@ Rails.application.routes.draw do
         post :exchange, on: :collection
       end
       resource :push_device, only: :update
+      resource :current_token, path: 'tokens/current', only: :destroy
       get '/attachments/:id/download', to: 'attachment_downloads#show', as: :attachment_download
       resources :notifications, only: [:index] do
         member { patch :read }
