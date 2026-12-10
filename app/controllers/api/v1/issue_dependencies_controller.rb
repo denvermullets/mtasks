@@ -1,11 +1,8 @@
 module Api
   module V1
     class IssueDependenciesController < BaseController
-      include CrossTeamWriteGuards
-
       before_action :set_current_team
       before_action :set_issue
-      before_action :require_home_team_member!, only: %i[create destroy]
 
       def index
         dependencies = (@issue.outgoing_links.includes(:blocking_issue, :blocked_issue) +
@@ -57,8 +54,8 @@ module Api
         render json: { error: 'Not Found', message: 'Issue not found' }, status: :not_found
       end
 
-      # Every route reaches cross-team issues through the project's team; linking and unlinking
-      # then need home-team membership.
+      # Every route reaches cross-team issues through the project's team. Linking needs the target
+      # reachable too, so the acting team must reach both ends; the ends may be on different teams.
       def issue_scope
         current_team.reachable_issues
       end

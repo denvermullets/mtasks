@@ -29,9 +29,9 @@ class ProjectDependencyGraphQuery < Service
 
   private
 
-  # Issues outside the project are limited to the project's team.
+  # Issues outside the project come from any team; the view mutes the ones the viewer can't open.
   def scope
-    active_scope(Issue.where(team_id: @project.team_id, archived_at: nil))
+    active_scope(Issue.where(archived_at: nil))
   end
 
   def active_scope(base)
@@ -50,7 +50,7 @@ class ProjectDependencyGraphQuery < Service
                    .map { |from_id, to_id, kind| { from_id: from_id, to_id: to_id, kind: kind } }
   end
 
-  # The scope drops other-team, archived (and with active_only, closed) issues, so links to them
+  # The scope drops archived (and with active_only, closed) issues, so links to them
   # go too. Outside issues only come in through a surviving link.
   def load_graph(project_issues, links)
     outside_ids = links.flat_map { |link| [link[:from_id], link[:to_id]] }.uniq - project_issues.keys

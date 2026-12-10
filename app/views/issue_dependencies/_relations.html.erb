@@ -13,11 +13,11 @@
   <% access = RelatedIssueAccess.new(current_team, outgoing.map(&:blocked_issue) + incoming.map(&:blocking_issue)) %>
 
   <div data-controller="dependency-modal"
-       data-dependency-modal-search-url-value="<%= search_team_issue_issue_dependencies_path(issue.team, issue) %>">
+       data-dependency-modal-search-url-value="<%= search_team_issue_issue_dependencies_path(current_team, issue) %>">
 
     <% if outgoing.any? || incoming.any? %>
       <div class="flex justify-end mb-3">
-        <%= link_to "View map →", team_issue_dependency_map_path(issue.team, issue),
+        <%= link_to "View map →", team_issue_dependency_map_path(current_team, issue),
                     data: { turbo_frame: "_top" },
                     class: "text-xs text-gray-500 hover:text-gray-300 cursor-pointer" %>
       </div>
@@ -90,7 +90,7 @@
             </h3>
           </div>
 
-          <%= form_with url: bulk_create_team_issue_issue_dependencies_path(issue.team, issue),
+          <%= form_with url: bulk_create_team_issue_issue_dependencies_path(current_team, issue),
                         method: :post,
                         data: { turbo_frame: frame_id } do |f| %>
             <input type="hidden" name="direction" value="blocking" data-dependency-modal-target="directionInput">

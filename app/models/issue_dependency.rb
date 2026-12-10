@@ -9,9 +9,11 @@ class IssueDependency < ApplicationRecord
   belongs_to :blocking_issue, class_name: 'Issue'
   belongs_to :blocked_issue, class_name: 'Issue'
 
+  # The two issues may be on different teams. Who may link them is a controller check: the acting
+  # team must reach both (Team#reachable_issues).
+
   validates :blocked_issue_id, uniqueness: { scope: :blocking_issue_id }
   validate :cannot_block_self
-  validate :same_team
   validate :not_already_linked
   validate :no_blocks_cycle
 
@@ -28,12 +30,6 @@ class IssueDependency < ApplicationRecord
 
   def cannot_block_self
     errors.add(:base, 'An issue cannot block itself') if blocking_issue_id == blocked_issue_id
-  end
-
-  def same_team
-    return unless blocking_issue && blocked_issue
-
-    errors.add(:base, 'Issues must be in the same team') unless blocking_issue.team_id == blocked_issue.team_id
   end
 
   # One link per pair of issues, in either direction, of any kind. The uniqueness validation

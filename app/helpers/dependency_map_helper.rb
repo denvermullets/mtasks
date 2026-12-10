@@ -34,9 +34,18 @@ module DependencyMapHelper
     issue.closed?
   end
 
+  # Issue map node link rule: the current team's URL when it reaches the issue, else nil (muted,
+  # identifier-only node). Links can cross teams, so a node may be one the viewer can't open.
+  def dependency_map_node_team_id(issue, access)
+    current_team.id if access.openable?(issue)
+  end
+
   # Project map node link rule: the issue's own team URL when the viewer is on that team, else
-  # the project's team URL when the viewer is on that team, else nil (muted, unlinked node).
-  def project_map_node_team_id(issue, project)
-    issue.opening_team(Current.user.member_team_ids, via: project.team)&.id
+  # the project's team URL when that team reaches the issue, else nil (muted, identifier only).
+  # `access` is RelatedIssueAccess for the project's team.
+  def project_map_node_team_id(issue, project, access)
+    return issue.team_id if Current.user.member_team_ids.include?(issue.team_id)
+
+    project.team_id if access.openable?(issue)
   end
 end

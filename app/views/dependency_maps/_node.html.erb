@@ -4,8 +4,9 @@
   tag = local_assigns[:tag]
   closed = dependency_node_closed?(issue)
   # The focus card opens the issue itself; every other card re-centers the map on its issue.
-  # link_team_id picks the team URL (project map); an explicit nil renders a muted, unlinked node.
-  link_team_id = local_assigns.fetch(:link_team_id, issue.team_id)
+  # link_team_id picks the team URL; nil renders a muted, unlinked node showing only the identifier
+  # (another team's issue the viewer can't open).
+  link_team_id = local_assigns.fetch(:link_team_id)
   href = if link_team_id.nil? then nil
          elsif selected then team_issue_path(link_team_id, issue)
          else team_issue_dependency_map_path(link_team_id, issue)
@@ -21,10 +22,11 @@
     <% if tag %>
       <span class="ml-auto px-1.5 py-0.5 rounded bg-foreground border border-stroke font-sans text-gray-400 truncate max-w-28"><%= tag %></span>
     <% end %>
-    <% if closed %>
+    <% if closed && href %>
       <span class="<%= 'ml-auto' unless tag %> px-1.5 py-0.5 rounded bg-foreground border border-stroke font-sans text-gray-400"><%= issue.lane.name %></span>
     <% end %>
   </div>
+  <% if href %>
   <div class="<%= selected ? 'text-sm font-medium text-gray-100' : 'text-sm text-gray-200' %> line-clamp-2 leading-snug mb-2">
     <%= issue.title %>
   </div>
@@ -47,5 +49,6 @@
         <span class="px-1.5 py-0.5 rounded bg-foreground border border-stroke text-gray-400"><%= issue.due_date.strftime('%b %d') %></span>
       <% end %>
     </div>
+  <% end %>
   <% end %>
 <% end %>

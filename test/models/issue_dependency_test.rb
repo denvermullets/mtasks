@@ -30,15 +30,23 @@ class IssueDependencyTest < ActiveSupport::TestCase
     assert_not dup.valid?
   end
 
-  test 'issues must be in the same team' do
+  test 'issues on different teams can be linked' do
     other_workspace = Workspace.create!(name: 'Other WS', owner: @user)
     other_team = other_workspace.teams.create!(name: 'Other', identifier: 'OTH')
     other_lane = other_team.lanes.create!(name: 'Backlog', position: 0)
     other_issue = other_team.issues.create!(title: 'Other', lane: other_lane, creator: @user)
 
-    dep = IssueDependency.new(blocking_issue: @issue_a, blocked_issue: other_issue)
+    assert IssueDependency.new(blocking_issue: @issue_a, blocked_issue: other_issue).valid?
+  end
+
+  test 'a blocks cycle across teams is still refused' do
+    other_team = @workspace.teams.create!(name: 'Other', identifier: 'OTX')
+    other_lane = other_team.lanes.create!(name: 'Backlog', position: 0)
+    other_issue = other_team.issues.create!(title: 'Other', lane: other_lane, creator: @user)
+    IssueDependency.create!(blocking_issue: @issue_a, blocked_issue: other_issue)
+
+    dep = IssueDependency.new(blocking_issue: other_issue, blocked_issue: @issue_a)
     assert_not dep.valid?
-    assert_includes dep.errors.full_messages.join, 'same team'
   end
 
   test 'destroying issue destroys its blocking dependencies' do

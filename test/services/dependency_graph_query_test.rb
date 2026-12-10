@@ -69,22 +69,22 @@ class DependencyGraphQueryTest < ActiveSupport::TestCase
     assert_equal({ 1 => [b], 2 => [c] }, DependencyGraphQuery.call(issue: a, max_depth: 2).downstream)
   end
 
-  test 'issues from another team never appear, even through a bad row' do
+  test 'walks into issues on other teams' do
     focus = create_issue('Focus')
     outsider = @other_team.issues.create!(title: 'Outsider', lane: @other_lane, creator: @user)
     downstream_outsider = @other_team.issues.create!(title: 'Downstream outsider', lane: @other_lane, creator: @user)
     related_outsider = @other_team.issues.create!(title: 'Related outsider', lane: @other_lane, creator: @user)
     beyond = @other_team.issues.create!(title: 'Beyond', lane: @other_lane, creator: @user)
-    insert_links([outsider, focus], [focus, downstream_outsider], [beyond, outsider], [downstream_outsider, beyond])
+    insert_links([outsider, focus], [focus, downstream_outsider], [beyond, outsider])
     insert_links([focus, related_outsider], kind: 'relates')
 
     result = DependencyGraphQuery.call(issue: focus)
 
-    assert_empty result.upstream
-    assert_empty result.downstream
-    assert_empty result.related
-    assert_empty result.edges
-    assert_equal [focus.id], result.issues_by_id.keys
+    assert_equal({ 1 => [outsider], 2 => [beyond] }, result.upstream)
+    assert_equal({ 1 => [downstream_outsider] }, result.downstream)
+    assert_equal([related_outsider], result.related.map { |entry| entry[:issue] })
+    assert_equal [focus, outsider, downstream_outsider, related_outsider, beyond].map(&:id).sort,
+                 result.issues_by_id.keys.sort
   end
 
   test 'archived issues are skipped and completed ones are kept' do

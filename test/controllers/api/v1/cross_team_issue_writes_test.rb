@@ -91,17 +91,18 @@ module Api
         assert_response :unprocessable_entity
       end
 
-      test 'dependency writes on a cross-team issue need home-team membership' do
-        assert_no_difference 'IssueDependency.count' do
+      test 'project-team member links a cross-team issue to a B issue and unlinks it' do
+        b_issue = @xt_team_b.issues.create!(title: 'B issue', lane: @b_lane, creator: @xt_bob)
+        assert_difference 'IssueDependency.count', 1 do
           post api_v1_team_issue_issue_dependencies_path(@xt_team_b, @xt_issue),
-               params: { target_issue_id: @xt_other.id }.to_json, headers: @xt_bob_headers
+               params: { target_issue_id: b_issue.id, direction: 'blocked_by' }.to_json, headers: @xt_bob_headers
         end
-        assert_response :forbidden
+        assert_response :created
+        dep = IssueDependency.find_by!(blocking_issue: b_issue, blocked_issue: @xt_issue)
 
-        dep = IssueDependency.create!(blocking_issue: @xt_issue, blocked_issue: @xt_other)
         delete api_v1_team_issue_issue_dependency_path(@xt_team_b, @xt_issue, dep), headers: @xt_bob_headers
-        assert_response :forbidden
-        assert IssueDependency.exists?(dep.id)
+        assert_response :ok
+        assert_not IssueDependency.exists?(dep.id)
       end
 
       test 'dependency target must be reachable' do

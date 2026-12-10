@@ -3,8 +3,8 @@
     <span class="text-xs text-gray-500 shrink-0"><%= label %></span>
   <% end %>
   <% if access.openable?(other) %>
-    <%= link_to team_issue_path(issue.team, other),
-        data: { turbo_frame: "_top", controller: "hover-card", "hover-card-url-value": card_team_issue_path(issue.team, other) },
+    <%= link_to team_issue_path(current_team, other),
+        data: { turbo_frame: "_top", controller: "hover-card", "hover-card-url-value": card_team_issue_path(current_team, other) },
         class: "flex items-center gap-2 flex-1 min-w-0 text-gray-300 hover:text-accent transition-colors cursor-pointer" do %>
       <span class="font-mono text-xs text-gray-500 shrink-0"><%= other.identifier %></span>
       <span class="truncate"><%= other.title %></span>
@@ -14,7 +14,7 @@
       <span class="font-mono text-xs shrink-0"><%= other.identifier %></span>
     </span>
   <% end %>
-  <%= link_to team_issue_issue_dependency_path(issue.team, issue, dep),
+  <%= link_to team_issue_issue_dependency_path(current_team, issue, dep),
       data: { turbo_method: :delete, turbo_frame: frame_id },
       class: "shrink-0 text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all cursor-pointer" do %>
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

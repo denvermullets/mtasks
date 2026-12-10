@@ -64,8 +64,8 @@ class DependencyGraphQuery < Service
     [ids_by_depth, ids_by_depth.size == @max_depth ? frontier : []]
   end
 
-  # One query for the whole frontier. Joining the neighbor keeps other-team and archived issues
-  # out of the walk entirely, even if a bad row links to one.
+  # One query for the whole frontier. Joining the neighbor keeps archived issues out of the walk
+  # entirely. Other teams' issues are walked; whether the viewer may open them is the view's call.
   def neighbor_ids(direction, frontier)
     match_column, neighbor_column, association = DIRECTIONS.fetch(direction)
 
@@ -94,7 +94,7 @@ class DependencyGraphQuery < Service
     link.blocking_issue_id == @issue.id ? link.blocked_issue_id : link.blocking_issue_id
   end
 
-  # Anything the scope drops (another team, archived) is missing here, and callers skip it.
+  # Anything the scope drops (archived) is missing here, and callers skip it.
   def preload(ids)
     Issue.where(id: ids, **scope_conditions)
          .includes(:team, :lane, :labels, :assignee, :project)
@@ -102,7 +102,7 @@ class DependencyGraphQuery < Service
   end
 
   def scope_conditions
-    { team_id: @issue.team_id, archived_at: nil }
+    { archived_at: nil }
   end
 
   def bucket(ids_by_depth, issues_by_id)

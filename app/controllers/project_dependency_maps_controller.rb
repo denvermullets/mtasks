@@ -9,5 +9,6 @@ class ProjectDependencyMapsController < ApplicationController
     # Active by default; ?show=all brings back completed and canceled issues.
     @show_all = params[:show] == 'all'
     @graph = ProjectDependencyGraphQuery.call(project: @project, active_only: !@show_all)
+    @access = RelatedIssueAccess.new(current_team, @graph.columns.flatten)
   end
 end

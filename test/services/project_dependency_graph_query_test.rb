@@ -50,6 +50,18 @@ class ProjectDependencyGraphQueryTest < ActiveSupport::TestCase
     assert_equal [[outside, loner], [inside]], result.columns
   end
 
+  test 'pulls in directly linked issues from other teams outside the project' do
+    other_team = @workspace.teams.create!(name: 'Outside Graph Team', identifier: 'OGX')
+    lane = other_team.lanes.create!(name: 'Backlog', position: 0)
+    outside = other_team.issues.create!(title: 'Outside team', lane: lane, creator: @user)
+    inside = create_issue('Inside')
+    block(outside, inside)
+
+    result = ProjectDependencyGraphQuery.call(project: @project)
+
+    assert_equal [[outside], [inside]], result.columns
+  end
+
   test 'active_only drops closed issues and their links' do
     done = @team.lanes.create!(name: 'Done', position: 1, category: 'completed')
     preview = @team.lanes.create!(name: 'Preview', position: 2, category: 'completed')

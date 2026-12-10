@@ -1,4 +1,5 @@
-<%# rows: [{ issue:, kind:, tag: }]; kind picks the row's dot color, tag is an optional pill. %>
+<%# rows: [{ issue:, kind:, tag: }]; kind picks the row's dot color, tag is an optional pill.
+    access: RelatedIssueAccess; rows the current team can't open show the identifier only. %>
 <div class="rounded-xl bg-foreground border border-stroke p-4 min-w-0">
   <div class="flex items-center gap-2 mb-1">
     <span class="w-2.5 h-2.5 rounded-full" style="background-color: var(--dep-<%= color %>)"></span>
@@ -13,7 +14,14 @@
     <div class="flex flex-col gap-1.5">
       <% rows.each do |row| %>
         <% issue = row[:issue] %>
-        <%= link_to team_issue_path(issue.team_id, issue),
+        <% unless access.openable?(issue) %>
+          <div class="flex items-start gap-3 rounded-lg border border-stroke px-3 py-2 opacity-60 cursor-default">
+            <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" style="background-color: var(--dep-<%= row[:kind] || color %>)"></span>
+            <span class="font-mono text-xs text-gray-500 mt-0.5 shrink-0"><%= issue.identifier %></span>
+          </div>
+          <% next %>
+        <% end %>
+        <%= link_to team_issue_path(current_team, issue),
             class: "flex items-start gap-3 rounded-lg border border-stroke px-3 py-2 hover:bg-hover-highlight transition-colors cursor-pointer #{'opacity-60' if dependency_node_closed?(issue)}" do %>
           <span class="mt-1.5 w-2 h-2 rounded-full shrink-0" style="background-color: var(--dep-<%= row[:kind] || color %>)"></span>
           <span class="font-mono text-xs text-gray-500 mt-0.5 shrink-0"><%= issue.identifier %></span>

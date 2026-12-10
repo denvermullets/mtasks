@@ -1,7 +1,7 @@
 require 'test_helper'
 
 # A-123 lives on team A but sits in a project owned by team B. Bob (B only) may only take it out of
-# B's project, link it to issues he can reach, and read it; destroy, team moves and sub-issue
+# B's project, link it to issues he can reach (on any team), and read it; destroy, team moves and sub-issue
 # creation need home-team membership. Carol belongs to A and B and keeps every action.
 class HomeTeamGuardsTest < ActionDispatch::IntegrationTest
   setup do
@@ -192,13 +192,48 @@ class HomeTeamGuardsTest < ActionDispatch::IntegrationTest
 
   # dependencies
 
-  # IssueDependency#same_team stays (spec): a B issue is reachable but never linkable to A-123.
-  test 'project-team member cannot link to a B issue because the home teams differ' do
+  test 'project-team member can link A-123 to a B issue across home teams' do
     sign_in_as(@bob)
-    assert_no_difference 'IssueDependency.count' do
+    assert_difference 'IssueDependency.count', 1 do
       post team_issue_issue_dependencies_path(@team_b, @issue),
-           params: { target_issue_id: @b_issue.id, direction: 'blocks' }, as: :turbo_stream
+           params: { target_issue_id: @b_issue.id, direction: 'blocking' }, as: :turbo_stream
     end
+    assert IssueDependency.exists?(blocking_issue: @issue, blocked_issue: @b_issue)
+  end
+
+  test 'project-team member can unlink a cross-team link' do
+    dep = IssueDependency.create!(blocking_issue: @issue, blocked_issue: @b_issue)
+    sign_in_as(@bob)
+    delete team_issue_issue_dependency_path(@team_b, @issue, dep), as: :turbo_stream
+    assert_not IssueDependency.exists?(dep.id)
+  end
+
+  test 'a linked issue the viewer cannot open shows its identifier only' do
+    IssueDependency.create!(blocking_issue: @b_issue, blocked_issue: @issue)
+    sign_in_as(@alice)
+    get team_issue_path(@team_a, @issue)
+    assert_response :success
+    assert_includes response.body, @b_issue.identifier
+    assert_not_includes response.body, 'B issue'
+  end
+
+  test 'the dependency map walks into another team and mutes what the viewer cannot open' do
+    IssueDependency.create!(blocking_issue: @b_issue, blocked_issue: @issue)
+    sign_in_as(@alice)
+    get team_issue_dependency_map_path(@team_a, @issue)
+    assert_response :success
+    assert_includes response.body, @b_issue.identifier
+    assert_not_includes response.body, 'B issue'
+    assert_not_includes response.body, team_issue_path(@team_b, @b_issue)
+  end
+
+  test 'the dependency map links a cross-team node through the viewers team' do
+    IssueDependency.create!(blocking_issue: @b_issue, blocked_issue: @issue)
+    sign_in_as(@bob)
+    get team_issue_dependency_map_path(@team_b, @issue)
+    assert_response :success
+    assert_includes response.body, 'B issue'
+    assert_includes response.body, team_issue_dependency_map_path(@team_b, @b_issue)
   end
 
   test 'project-team member can link to another issue in B projects' do
@@ -219,7 +254,7 @@ class HomeTeamGuardsTest < ActionDispatch::IntegrationTest
 
   test 'bulk link only reaches issues the member can open' do
     sign_in_as(@bob)
-    assert_difference 'IssueDependency.count', 1 do
+    assert_difference 'IssueDependency.count', 2 do
       post bulk_create_team_issue_issue_dependencies_path(@team_b, @issue),
            params: { target_issue_ids: [@b_issue.id, @in_b_project.id, @plain_a.id], direction: 'blocks' },
            as: :turbo_stream

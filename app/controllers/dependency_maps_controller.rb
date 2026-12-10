@@ -15,8 +15,16 @@ class DependencyMapsController < ApplicationController
     if @view == 'hierarchy'
       @hierarchy = IssueHierarchyQuery.call(issue: @issue)
     else
-      @depth = params.fetch(:depth, DEFAULT_DEPTH).to_i.clamp(1, MAX_DEPTH)
-      @graph = DependencyGraphQuery.call(issue: @issue, max_depth: @depth)
+      load_graph
     end
+  end
+
+  private
+
+  def load_graph
+    @depth = params.fetch(:depth, DEFAULT_DEPTH).to_i.clamp(1, MAX_DEPTH)
+    @graph = DependencyGraphQuery.call(issue: @issue, max_depth: @depth)
+    # The walk crosses teams; nodes the current team can't reach render muted, identifier only.
+    @access = RelatedIssueAccess.new(current_team, @graph.issues_by_id.values)
   end
 end

@@ -39,7 +39,8 @@ class RelatedIssueVisibilityTest < ActionDispatch::IntegrationTest
     sign_in_as(@bob)
     get team_issue_path(@team_b, @issue)
     assert_includes response.body, 'Visible related title'
-    assert_select 'a[href=?]', team_issue_path(@team_a, @visible)
+    # Bob isn't on team A, so the link opens it through his own team.
+    assert_select 'a[href=?]', team_issue_path(@team_b, @visible)
   end
 
   test 'home-team member sees every related issue in full' do

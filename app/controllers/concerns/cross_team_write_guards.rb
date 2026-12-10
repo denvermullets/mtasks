@@ -7,7 +7,7 @@ module CrossTeamWriteGuards
 
   private
 
-  # Delete, team moves and dependency writes belong to the issue's home team.
+  # Delete and team moves belong to the issue's home team.
   def require_home_team_member!
     return if @issue.home_team_member?(current_user)
 
