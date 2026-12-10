@@ -1,11 +1,74 @@
-<!-- last-sha: 7dd79ec6da7e8c26ff593b8d3bbb773f681c1edc -->
+<!-- last-sha: 19bc1f53aa42817ec2e395ad291019709d739cfa -->
 # What's new
 
+## 2026-12-10
+- **Link issues across teams.** Issues on different teams can now block, relate to, or duplicate each other, as long as your team can reach both. Dependency maps follow those links into other teams and show issues you can't open as muted identifiers.
+- **Phone app live updates.** The Android app can now open a live session and get updates as they happen.
+- **Fixes.** The project chip on dashboards displays correctly again.
+
+## 2026-12-09
+- **Pair your phone.** Pairing a phone with a code can now give it its own full sign-in token, named after the device, and an app can sign itself out by revoking its token.
+- **Under the hood.** Refreshed dependencies and cleared a code warning.
+
+## 2026-12-07
+- **"Needs you" push notifications.** Groundwork for the phone app: connected machines can report their status, and your phone gets a push notification when one needs your attention.
+
+## 2026-12-05
+- **Projects shared across teams.** Issues can now belong to another team's project. They show up on that project's page, filters, group-by, dashboards, dependency map, notifications, and comment feed, labeled as `KEY · Name`. A new "Other teams ›" option in the project picker lets you choose them, and the same picker is used for new issues, the sidebar, cards, and repeatable issues.
+- **Working on cross-team issues.** Members of the project's team can open and edit these issues, using the issue's own team's lanes, labels, and assignees. Related issues you can't open appear as plain identifiers. If an issue leaves a project, anyone who loses access is unassigned.
+- **Notifications for new issues.** Team admins are now told when issues are created, with bursts of new issues combined into one notification. Being assigned or reassigned also sends a clearer notification.
+- **Fixes.** Creating an issue with an invalid lane, label, assignee, or parent now shows an error instead of failing silently, and the "New issue" link shows a pointer cursor.
+- **Under the hood.** The API supports cross-team projects too. Docs and architecture notes were updated.
+
+## 2026-11-22
+- **Under the hood.** Upgraded Ruby, refreshed dependencies, and updated docs.
+
+## 2026-11-08
+- **Sub-issues.** Break an issue into sub-issues. You can create or attach them from the issue page, see the full tree there and on the dependency map, and manage them over the API.
+- **Under the hood.** Upgraded Ruby and refreshed dependencies.
+
+## 2026-11-06
+- **Team roles and sidebar groups in the API.** The API now reports your role on each team, your sidebar groups, and your team order, and lets you collapse or expand sidebar groups.
+
+## 2026-10-30
+- **A much bigger API.** The API now covers recurring issues, dashboards and their groups, saved views, notifications, labels, attachments on issues, projects, and comments, deleting issues and comments, moving issues between teams, and issue and project activity history.
+- **Faster syncing for apps.** API clients can ask for only what changed since their last sync, page through large issue lists, skip unchanged lane, label, and member lists, and find out what was deleted.
+- **Under the hood.** Refreshed dependencies, ran database updates, added agent skills, and cleared a code warning.
+
+## 2026-10-08
+- **Dashboards hide finished work.** Done and cancelled issues no longer show up on dashboards.
+
+## 2026-10-07
+- **Accurate project progress.** Project views and progress charts now update correctly as issue statuses change.
+
+## 2026-10-03
+- **API tokens limited to chosen teams.** API tokens can now be restricted to a set of teams, and that limit applies everywhere.
+- **Hourglass connections per team.** Hourglass is now connected team by team instead of across the whole workspace, and each connection gets its own webhook URL.
+- **Under the hood.** Added tests that check teams and servers stay isolated from each other.
+
+## 2026-10-02
+- **Under the hood.** Updated the Vektis analytics connection and refreshed dependencies.
+
+## 2026-10-01
+- **Dashboard improvements.** Dashboard groups can be dragged into a new order, cancelled issues are hidden, and several smaller dashboard fixes landed.
+
+## 2026-09-30
+- **Group teams in the sidebar.** Put your teams into your own collapsible groups in the sidebar.
+- **Lane categories.** Lanes now have a category, and the project dependency map uses it.
+
+## 2026-09-27
+- **Dashboard labels.** Dashboard groups can now filter by label, and the new-group dialog has been redesigned.
+- **Under the hood.** Cleared a code warning.
+
 ## 2026-09-26
-- **Dependency map.** A new page lays out how issues connect to each other, and dependency lines on the board can be toggled from display options or with a keyboard shortcut.
+- **Dependency map.** A new page lays out how issues connect to each other, and dependency lines on the board can be toggled from display options or with a keyboard shortcut. Projects get their own dependency graph too.
 - **Due dates on issues.** Issues can now have their own due dates, and dashboards use them alongside project due dates.
 - **Settings, reorganized.** Pick which page you land on after logging in, find your personal settings on their own page, and use a redesigned team settings page where lanes can be dragged into order. Lane colors are gone.
 - **New issues are yours by default.** Issues are now assigned to whoever creates them.
+- **Saved views.** Save a set of filters as a view, find it in the sidebar, and pick it as your home page.
+- **Paste images.** Paste images straight into issues, descriptions, and comments.
+- **Right-click menu.** Right-click an issue for quick actions.
+- **Fixes.** Scrolling headers stay in place, nested comment replies work properly, and issue dependencies got some tweaks.
 
 ## 2026-09-25
 - **Richer issue relationships.** Issues can now block, relate to, or duplicate each other — on the web and over the API — and circular chains are caught before they're saved.
