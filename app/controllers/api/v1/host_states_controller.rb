@@ -18,8 +18,8 @@ module Api
 
       private
 
-      def required_scope
-        'host'
+      def accepted_scopes
+        %w[host]
       end
 
       # A host token reaches only the Host it is bound to.

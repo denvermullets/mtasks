@@ -85,6 +85,7 @@ class NotificationService < Service
               end
     notification.update!(action: 'issues_created', group_count: count, issue: @issue,
                          actor: @actor, message: message)
+    notification.deliver_live('notification.updated')
   end
 
   # Once creators differ the message switches to the "N issues were created" form and stays there.
@@ -96,7 +97,7 @@ class NotificationService < Service
     Notification.create!(
       user: recipient, actor: @actor, issue: @issue, version_id: @version&.id,
       comment: @comment, action: action, message: build_message(action)
-    )
+    ).deliver_live('notification.created')
   end
 
   # When a save both changes something else (e.g. lane) and reassigns, the new assignee gets the

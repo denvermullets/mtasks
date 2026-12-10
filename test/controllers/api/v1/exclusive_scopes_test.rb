@@ -45,12 +45,28 @@ module Api
         end
       end
 
-      test 'read and write tokens are refused by host and device endpoints' do
+      test 'user tokens reach the phone endpoints only with the matching read or write scope' do
+        get api_v1_hosts_path, headers: headers_for(ApiToken.generate_for(@user, scopes: %w[write]))
+        assert_response :forbidden
+        put api_v1_push_device_path, params: { apns_token: 'abc' }.to_json,
+                                     headers: headers_for(ApiToken.generate_for(@user, scopes: %w[read]))
+        assert_response :forbidden
+
         token = ApiToken.generate_for(@user)
         get api_v1_hosts_path, headers: headers_for(token)
+        assert_response :success
+        put api_v1_push_device_path, params: { apns_token: 'abc' }.to_json, headers: headers_for(token)
+        assert_response :no_content
+      end
+
+      test 'a device token still reaches only the phone endpoints' do
+        token = ApiToken.generate_for(@user, scopes: %w[device])
+        get api_v1_hosts_path, headers: headers_for(token)
+        assert_response :success
+        post api_v1_hosts_path, headers: headers_for(token)
         assert_response :forbidden
         put api_v1_push_device_path, params: { apns_token: 'abc' }.to_json, headers: headers_for(token)
-        assert_response :forbidden
+        assert_response :no_content
       end
     end
   end

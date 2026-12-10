@@ -29,16 +29,16 @@ module Api
       def authorize_api_token_scope!
         return unless @current_api_token
 
-        return if @current_api_token.scopes.include?(required_scope)
+        return if @current_api_token.scopes.intersect?(accepted_scopes)
 
         render json: { error: 'Forbidden', message: 'Token lacks required scope' }, status: :forbidden
       end
 
-      # Ordinary endpoints need read (GET/HEAD) or write. The exclusive host/device scopes never
-      # satisfy that, so those tokens are refused everywhere; the few endpoints that serve them
-      # override this with the scope they accept.
-      def required_scope
-        SAFE_METHODS.include?(request.method) ? 'read' : 'write'
+      # A token passes when it carries any of these. Ordinary endpoints need read (GET/HEAD) or
+      # write. The exclusive host/device scopes never satisfy that, so those tokens are refused
+      # everywhere; the few endpoints that serve them override this to name the scopes they accept.
+      def accepted_scopes
+        [SAFE_METHODS.include?(request.method) ? 'read' : 'write']
       end
 
       def current_user

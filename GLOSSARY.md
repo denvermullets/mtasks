@@ -21,7 +21,7 @@ A desktop Mac running `jait-host`, which owns the Terminals. Rails knows a Host 
 The credential a Host reports with. It is exclusive (carries no other scope), is bound to one Host, and can only report that Host's state. Removing the Host or registering it again revokes it.
 
 **Device token**
-The credential a paired phone holds. It is exclusive and can only list Hosts and manage the phone's own push registration.
+The credential a paired phone holds. It is exclusive and can only list Hosts and manage the phone's own push registration. Those two endpoints also take an ordinary user token (read to list Hosts, write for push registration), which is what the Android app holds instead.
 
 **Exchange code**
 A single-use code, valid for 5 minutes, that the desktop mints with its user token and shows in the pairing QR. The phone trades it for a device token.

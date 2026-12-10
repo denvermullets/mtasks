@@ -1,6 +1,7 @@
 module Api
   module V1
-    # Registration and removal are user-token (write) actions; the phone reads through a device token.
+    # Registration and removal are user-token (write) actions. The phone reads through either a
+    # device token or an ordinary read token (the Android app holds only a user token).
     # The Host reports through HostStatesController with its own host token.
     class HostsController < BaseController
       def index
@@ -28,8 +29,8 @@ module Api
 
       private
 
-      def required_scope
-        action_name == 'index' ? 'device' : super
+      def accepted_scopes
+        action_name == 'index' ? %w[device read] : super
       end
 
       def host_json(host)

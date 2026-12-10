@@ -240,8 +240,23 @@ module Api
         end
       end
 
-      test 'a user token cannot list hosts' do
-        get api_v1_hosts_path, headers: headers_for(@user_token)
+      test 'a read user token lists only the users hosts' do
+        host, = register_host
+        register_host(ApiToken.generate_for(@other))
+
+        get api_v1_hosts_path, headers: headers_for(ApiToken.generate_for(@user, scopes: %w[read]))
+        assert_response :success
+        assert_equal([host.id], response.parsed_body['hosts'].map { |h| h['id'] })
+      end
+
+      test 'a write-only user token cannot list hosts' do
+        get api_v1_hosts_path, headers: headers_for(ApiToken.generate_for(@user, scopes: %w[write]))
+        assert_response :forbidden
+      end
+
+      test 'a host token cannot list hosts' do
+        _, raw = register_host
+        get api_v1_hosts_path, headers: host_headers(raw)
         assert_response :forbidden
       end
 

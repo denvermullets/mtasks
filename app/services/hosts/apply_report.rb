@@ -1,6 +1,7 @@
 module Hosts
-  # Validates a Host's report, replaces its Terminal rows with it and queues the "needs you" push
-  # for the notify list. The report is the raw body, string keys. Only the fields below are
+  # Validates a Host's report, replaces its Terminal rows with it, queues the iOS "needs you" push
+  # for the notify list and tells the owner's Live connection (ADR 0015) which Terminals entered or
+  # left Needs you. The report is the raw body, string keys. Only the fields below are
   # accepted: anything else (names, working directories, Tabs, the Mac name) is refused rather than
   # silently dropped, so a client can't believe it is sending content that Rails keeps.
   class ApplyReport < Service
@@ -22,12 +23,15 @@ module Hosts
       errors = validate
       return Result.new(errors) if errors.any?
 
+      was_needs_you = nil
       Host.transaction do
+        was_needs_you = @host.host_terminals.where(state: 'needs_you').pluck(:terminal_id)
         @host.update!(protocol_version: @report['protocol_version'], status: @report['status'],
                       reported_at: Time.current)
         sync_terminals
       end
       enqueue_push
+      deliver_live(was_needs_you)
       Result.new([])
     end
 
@@ -109,6 +113,22 @@ module Hosts
 
     def enqueue_push
       HostNeedsYouPushJob.perform_later(@host.id, notify.uniq) if notify.any?
+    end
+
+    # `needs_you` shares the 60 s per-Terminal cap (ADR 0012) through its own `live` claim, so it
+    # never uses up the APNs slot. Cleared is never capped: a phone must always be able to drop a
+    # stale "A Terminal needs you".
+    def deliver_live(was_needs_you)
+      TerminalPushClaim.claim(@host, notify.uniq, channel: 'live').each do |terminal_id|
+        LiveChannel.deliver(@host.user, 'needs_you', host_id: @host.id, terminal_id: terminal_id)
+      end
+      (was_needs_you - now_needs_you).each do |terminal_id|
+        LiveChannel.deliver(@host.user, 'needs_you.cleared', host_id: @host.id, terminal_id: terminal_id)
+      end
+    end
+
+    def now_needs_you
+      terminals.select { |t| t['state'] == 'needs_you' }.pluck('id')
     end
   end
 end

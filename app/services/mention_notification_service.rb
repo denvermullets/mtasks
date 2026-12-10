@@ -18,7 +18,7 @@ class MentionNotificationService < Service
         comment: @comment,
         action: 'mentioned',
         message: build_message
-      )
+      ).deliver_live('notification.created')
     end
   end
 

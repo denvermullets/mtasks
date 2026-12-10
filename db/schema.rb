@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -650,7 +650,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_120000) do
     t.bigint "host_id", null: false
     t.string "terminal_id", null: false
     t.datetime "pushed_at", null: false
-    t.index ["host_id", "terminal_id"], name: "index_terminal_push_claims_on_host_id_and_terminal_id", unique: true
+    t.string "channel", default: "apns", null: false
+    t.index ["host_id", "terminal_id", "channel"], name: "idx_on_host_id_terminal_id_channel_9700c2fb0f", unique: true
     t.index ["host_id"], name: "index_terminal_push_claims_on_host_id"
   end
 

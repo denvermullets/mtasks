@@ -1,7 +1,8 @@
 module Api
   module V1
     # The phone's own push registration: its APNs token and the Hosts it follows. Keyed by the
-    # device token, so each paired phone has exactly one registration.
+    # calling token (a device token, or a write user token on Android), so each paired phone has
+    # exactly one registration.
     class PushDevicesController < BaseController
       def update
         ids = Array(params[:host_ids]).uniq
@@ -32,8 +33,8 @@ module Api
         end
       end
 
-      def required_scope
-        'device'
+      def accepted_scopes
+        %w[device write]
       end
     end
   end

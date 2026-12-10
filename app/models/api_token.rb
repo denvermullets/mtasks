@@ -46,8 +46,16 @@ class ApiToken < ApplicationRecord
     active.find_by(token_digest: digest)
   end
 
+  # Every revocation path goes through here, so this is also where open ActionCable sockets opened
+  # with the token get closed. reconnect: false because the credential is dead; a retry would only
+  # be rejected.
   def revoke!
     update!(revoked_at: Time.current)
+    disconnect_sockets
+  end
+
+  def disconnect_sockets
+    ActionCable.server.remote_connections.where(current_user: user, api_token: self).disconnect(reconnect: false)
   end
 
   def revoked?

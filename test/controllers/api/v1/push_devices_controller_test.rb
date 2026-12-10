@@ -74,8 +74,18 @@ module Api
         assert_equal 'loser', PushDevice.find_by!(api_token: @device).apns_token
       end
 
-      test 'user and host tokens cannot manage push registration' do
-        [ApiToken.generate_for(@user), ApiToken.generate_for(@user, scopes: %w[host])].each do |t|
+      test 'a write user token sets its own registration' do
+        user_token = ApiToken.generate_for(@user)
+        put api_v1_push_device_path, params: { apns_token: 'android', host_ids: [@host.id] }.to_json,
+                                     headers: headers_for(user_token)
+        assert_response :success
+        device = PushDevice.find_by!(api_token: user_token)
+        assert_equal 'android', device.apns_token
+        assert_equal [@host.id], device.hosts.pluck(:id)
+      end
+
+      test 'read-only and host tokens cannot manage push registration' do
+        [ApiToken.generate_for(@user, scopes: %w[read]), ApiToken.generate_for(@user, scopes: %w[host])].each do |t|
           put api_v1_push_device_path, params: { apns_token: 'a', host_ids: [] }.to_json, headers: headers_for(t)
           assert_response :forbidden
         end
