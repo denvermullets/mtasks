@@ -42,7 +42,7 @@
         <span class="font-mono"><%= issue.identifier %></span>
         <% if issue.project %>
           <span aria-hidden="true">·</span>
-          <span <%= tag.attributes(title: project_chip_title(issue.project, issue.team)) %>><%= project_label(issue.project, issue.team) %></span>
+          <%= tag.span project_label(issue.project, issue.team), title: project_chip_title(issue.project, issue.team) %>
         <% end %>
         <% if due %>
           <span aria-hidden="true">·</span>
