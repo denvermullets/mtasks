@@ -47,3 +47,28 @@ Turbo.StreamActions.update_preserving_scroll = function () {
     })
   })
 }
+
+// Jumping to an anchor (e.g. a notification linking to #comment_123) uses scrollIntoView, which
+// also scrolls overflow-hidden ancestors like <main> and the issue layout wrapper. Those have no
+// scrollbar, so the page is left shifted up with no way back (JAIT-231). After the jump, undo any
+// scroll on clipped ancestors; the real scroll container keeps the anchor in view.
+function resetClippedAncestorScroll() {
+  const id = decodeURIComponent(location.hash.slice(1))
+  const target = id && document.getElementById(id)
+  if (!target) return
+
+  for (let el = target.parentElement; el; el = el.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(el)
+    if (overflowY === "hidden" || overflowY === "clip") el.scrollTop = 0
+    if (overflowX === "hidden" || overflowX === "clip") el.scrollLeft = 0
+  }
+}
+
+function resetClippedAncestorScrollAfterJump() {
+  resetClippedAncestorScroll()
+  // A full page load does its native fragment scroll late; catch that pass too.
+  requestAnimationFrame(resetClippedAncestorScroll)
+}
+
+document.addEventListener("turbo:load", resetClippedAncestorScrollAfterJump)
+window.addEventListener("hashchange", resetClippedAncestorScrollAfterJump)
