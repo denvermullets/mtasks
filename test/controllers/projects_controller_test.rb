@@ -74,6 +74,31 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test 'edit gives every attachment a Remove button whose form sits outside the project form' do
+    @project.files.attach(io: StringIO.new('a'), filename: 'a.txt', content_type: 'text/plain')
+    @project.files.attach(io: StringIO.new('b'), filename: 'b.txt', content_type: 'text/plain')
+
+    get edit_team_project_path(@team, @project)
+
+    assert_select "form[action='#{team_project_path(@team, @project)}'] form", count: 0
+    @project.files.each do |file|
+      assert_select "form#remove_project_file_#{file.id}[action=?]",
+                    purge_file_team_project_path(@team, @project, file_id: file.id)
+      assert_select "button[form=remove_project_file_#{file.id}]", text: 'Remove'
+    end
+  end
+
+  test 'purge_file removes only the chosen attachment' do
+    @project.files.attach(io: StringIO.new('a'), filename: 'a.txt', content_type: 'text/plain')
+    @project.files.attach(io: StringIO.new('b'), filename: 'b.txt', content_type: 'text/plain')
+    first = @project.files.find { |f| f.filename.to_s == 'a.txt' }
+
+    delete purge_file_team_project_path(@team, @project, file_id: first.id)
+
+    assert_redirected_to edit_team_project_path(@team, @project)
+    assert_equal(['b.txt'], @project.reload.files.map { |f| f.filename.to_s })
+  end
+
   test 'updates project' do
     patch team_project_path(@team, @project),
           params: { project: { name: 'Updated', status: 'started' } }

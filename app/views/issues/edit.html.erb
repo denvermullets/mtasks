@@ -259,6 +259,11 @@
                         class: "text-accent hover:text-accent-hover truncate" %>
                     <span class="text-gray-500 shrink-0"><%= number_to_human_size(file.byte_size) %></span>
                   </div>
+                  <button type="submit"
+                          form="remove_attachment_<%= file.id %>"
+                          class="text-gray-500 hover:text-red-400 transition-colors text-xs shrink-0 ml-2 cursor-pointer">
+                    Remove
+                  </button>
                 </div>
               <% end %>
             </div>
@@ -294,6 +299,14 @@
                 class: "px-4 py-2 rounded-md border-accent border hover:bg-accent hover:text-gray-800 text-accent font-medium cursor-pointer transition-colors" %>
           </div>
         </div>
+      <% end %>
+      <%# Kept outside the issue form: forms can't nest, so each Remove button above names its form. %>
+      <% @issue.files.each do |file| %>
+        <%= tag.form id: "remove_attachment_#{file.id}", action: team_issue_attachment_path(@issue.team, @issue, file),
+                     method: "post", class: "hidden", data: { turbo_confirm: "Remove this file?" } do %>
+          <%= hidden_field_tag :_method, "delete", id: nil %>
+          <%= hidden_field_tag :authenticity_token, form_authenticity_token, id: nil %>
+        <% end %>
       <% end %>
     </div>
   </div>

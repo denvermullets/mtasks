@@ -66,11 +66,11 @@
                           class: "text-accent hover:text-accent-hover truncate" %>
                     <span class="text-gray-500 shrink-0"><%= number_to_human_size(file.byte_size) %></span>
                   </div>
-                  <%= button_to "Remove",
-                        purge_file_team_project_path(@team, @project, file_id: file.id),
-                        method: :delete,
-                        class: "text-gray-500 hover:text-red-400 transition-colors text-xs shrink-0 ml-2",
-                        data: { turbo_confirm: "Remove this file?" } %>
+                  <button type="submit"
+                          form="remove_project_file_<%= file.id %>"
+                          class="text-gray-500 hover:text-red-400 transition-colors text-xs shrink-0 ml-2 cursor-pointer">
+                    Remove
+                  </button>
                 </div>
               <% end %>
             </div>
@@ -269,4 +269,12 @@
       </div>
     </div>
   </div>
+<% end %>
+<%# Kept outside the project form: forms can't nest, so each Remove button above names its form. %>
+<% @project.files.each do |file| %>
+  <%= tag.form id: "remove_project_file_#{file.id}", action: purge_file_team_project_path(@team, @project, file_id: file.id),
+               method: "post", class: "hidden", data: { turbo_confirm: "Remove this file?" } do %>
+    <%= hidden_field_tag :_method, "delete", id: nil %>
+    <%= hidden_field_tag :authenticity_token, form_authenticity_token, id: nil %>
+  <% end %>
 <% end %>

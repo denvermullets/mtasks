@@ -199,6 +199,18 @@ class VektisTrackingTest < ActionDispatch::IntegrationTest
     assert_not_includes properties.values, 'notes.txt'
   end
 
+  test 'removing an issue file emits issue-attachment remove scoped by entity' do
+    @issue.files.attach(io: StringIO.new('hello'), filename: 'mockup.png', content_type: 'image/png')
+    clear_enqueued_jobs
+
+    delete team_issue_attachment_path(@team, @issue, @issue.files_attachments.first)
+
+    assert_equal [%w[issue-attachment remove]], pairs
+    properties = event_for('issue-attachment')['properties']
+    assert_equal 'issue', properties['entity']
+    assert_not_includes properties.values, 'mockup.png'
+  end
+
   test 'team label CRUD emits label-management' do
     post team_labels_path(@team), params: { label: { name: 'chore', color: '#00ff00' } }, as: :turbo_stream
     assert_equal [%w[label-management create]], pairs

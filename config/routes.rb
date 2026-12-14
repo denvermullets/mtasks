@@ -84,6 +84,7 @@ Rails.application.routes.draw do
       resource :dependency_map, only: :show
       resources :comments, only: %i[create destroy]
       resources :issue_labels, only: %i[create destroy]
+      resources :attachments, only: %i[destroy], controller: 'issue_attachments'
       resources :issue_dependencies, only: %i[create destroy] do
         collection do
           get :search
