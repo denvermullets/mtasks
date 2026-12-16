@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { Turbo } from "@hotwired/turbo-rails";
 
 export default class extends Controller {
   static targets = [
@@ -72,6 +73,22 @@ export default class extends Controller {
     if (!event.target.closest('[data-issue-form-target*="Dropdown"]')) {
       this.closeAllDropdowns();
     }
+  }
+
+  // Picks the team the issue will be saved under. The server answers with turbo streams that
+  // swap in the chosen team's lanes, members, projects and labels, so the title, description and
+  // other team-agnostic fields keep what was typed.
+  async switchTeam(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeAllDropdowns();
+
+    const response = await fetch(event.currentTarget.dataset.switchUrl, {
+      headers: { Accept: "text/vnd.turbo-stream.html" },
+    });
+    if (!response.ok) return;
+
+    Turbo.renderStreamMessage(await response.text());
   }
 
   selectLane(event) {

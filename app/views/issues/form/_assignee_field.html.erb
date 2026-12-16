@@ -1,0 +1,32 @@
+<%# Assignee dropdown for the issue forms. Locals: members, selected (a user or nil). %>
+<% selected = local_assigns[:selected] %>
+<div id="issue_form_assignee" class="relative">
+  <button type="button"
+          data-action="click->issue-form#toggleDropdown"
+          data-dropdown="assignee"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors cursor-pointer">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+    </svg>
+    <span data-issue-form-target="assigneeLabel"><%= selected&.name || "No assignee" %></span>
+  </button>
+  <div data-issue-form-target="assigneeDropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
+    <button type="button"
+            data-action="click->issue-form#selectAssignee"
+            data-assignee-id
+            data-assignee-name="No assignee"
+            class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer first:rounded-t-md">
+      No assignee
+    </button>
+    <% members.each do |member| %>
+      <button type="button"
+              data-action="click->issue-form#selectAssignee"
+              data-assignee-id="<%= member.id %>"
+              data-assignee-name="<%= member.name %>"
+              class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer last:rounded-b-md">
+        <%= member.name %>
+      </button>
+    <% end %>
+  </div>
+  <%= hidden_field_tag "issue[assignee_id]", selected&.id, id: "issue_assignee_id", data: { issue_form_target: "assigneeInput" } %>
+</div>

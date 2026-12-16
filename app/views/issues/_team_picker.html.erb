@@ -1,5 +1,6 @@
 <%#
-  Team selector dropdown shared by the issue sidebar and edit page.
+  Team selector dropdown on the issue sidebar: picking a team moves the issue at once. (The new and
+  edit forms use issues/form/_team_field, which moves on save instead.)
   Locals:
     issue      - the issue being moved
     controller - the host Stimulus controller identifier ("issue-sidebar" or "issue-form")

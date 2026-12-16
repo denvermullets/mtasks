@@ -95,6 +95,58 @@ module Api
 
         assert_includes pairs, %w[issue-transfer move]
       end
+      test 'update with issue.team_id moves the issue and applies the other fields there' do
+        doing = @target.lanes.find_by!(name: 'In Progress')
+
+        patch api_v1_team_issue_path(@source, @issue),
+              params: { issue: { team_id: @target.id, title: 'Moved', lane_id: doing.id } }.to_json, headers: @headers
+
+        assert_response :success
+        body = JSON.parse(response.body)
+        assert_equal 'TGT-1', body['identifier']
+        @issue.reload
+        assert_equal [@target.id, 'Moved', doing.id], [@issue.team_id, @issue.title, @issue.lane_id]
+      end
+
+      test 'update with issue.team_id rolls the move back when the rest is refused' do
+        patch api_v1_team_issue_path(@source, @issue),
+              params: { issue: { team_id: @target.id, lane_id: @source_lane.id } }.to_json, headers: @headers
+
+        assert_response :unprocessable_entity
+        assert_equal @source.id, @issue.reload.team_id
+      end
+
+      test 'update with an unreachable issue.team_id is 404 and moves nothing' do
+        outside = @workspace.teams.create!(name: 'Outside', identifier: 'OUT')
+
+        patch api_v1_team_issue_path(@source, @issue),
+              params: { issue: { team_id: outside.id, title: 'Nope' } }.to_json, headers: @headers
+
+        assert_response :not_found
+        assert_equal [@source.id, 'Movable'], [@issue.reload.team_id, @issue.title]
+      end
+
+      test 'create with issue.team_id makes the issue in that team' do
+        post api_v1_team_issues_path(@source),
+             params: { issue: { team_id: @target.id, title: 'Born in target',
+                                lane_id: @target.lanes.first.id } }.to_json,
+             headers: @headers
+
+        assert_response :created
+        body = JSON.parse(response.body)
+        assert_equal @target.id, body['team_id']
+        assert_equal 'TGT-1', body['identifier']
+      end
+
+      test 'create with an unreachable issue.team_id is 404' do
+        outside = @workspace.teams.create!(name: 'Outside', identifier: 'OUT')
+
+        assert_no_difference -> { Issue.count } do
+          post api_v1_team_issues_path(@source),
+               params: { issue: { team_id: outside.id, title: 'Nope' } }.to_json, headers: @headers
+        end
+        assert_response :not_found
+      end
     end
   end
 end

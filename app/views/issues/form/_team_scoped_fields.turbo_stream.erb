@@ -1,0 +1,15 @@
+<%#
+  Swaps the team-scoped fields of the new/edit issue form for +team+'s, keeping everything else.
+  Locals: issue, team, switch_url (see issues/form/_team_field).
+%>
+<% selection = issue_form_selection(issue, team: team, lanes: @lanes, members: @team_members) %>
+<%= turbo_stream.replace "issue_form_team", partial: "issues/form/team_field", formats: :html,
+      locals: { team: team, switch_url: switch_url, clears_project_of: (issue if issue.persisted?) } %>
+<%= turbo_stream.replace "issue_form_lane", partial: "issues/form/lane_field", formats: :html,
+      locals: { lanes: @lanes, selected: selection[:lane] } %>
+<%= turbo_stream.replace "issue_form_assignee", partial: "issues/form/assignee_field", formats: :html,
+      locals: { members: @team_members, selected: selection[:assignee] } %>
+<%= turbo_stream.replace "issue_form_project", partial: "issues/form/project_field", formats: :html,
+      locals: { team: team, projects: @projects, selected: selection[:project] } %>
+<%= turbo_stream.replace "issue_form_labels", partial: "issues/form/labels_field", formats: :html,
+      locals: { team: team, labels: @labels, selected: selection[:labels] } %>

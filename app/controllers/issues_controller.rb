@@ -11,6 +11,8 @@ class IssuesController < ApplicationController
   before_action :load_display_options, only: %i[index]
   # Included below the filters above: its before_action must run after set_issue.
   include VektisIssueTracking
+  # Also below set_issue: set_form_team reads @issue.
+  include IssueFormTeamSwitching
 
   def index
     base_issues = current_team.issues.not_archived.includes(
@@ -65,6 +67,7 @@ class IssuesController < ApplicationController
     end
   end
 
+  # A turbo_stream request (the form's team switch) answers with the chosen team's form fields.
   def edit
     load_form_collections
   end
@@ -73,15 +76,13 @@ class IssuesController < ApplicationController
     load_form_collections
     return render_invalid_references if issue_params_refused? || !form_references_valid?(@issue, issue_params)
 
-    assign_update_attributes
-
-    if @issue.save
+    if move_and_save?
       attach_new_files(@issue, issue_params[:files])
       after_successful_update
 
       respond_to do |format|
         format.turbo_stream { render(:update) }
-        format.html { redirect_to return_to_path || [@issue.team, @issue], notice: 'Issue was successfully updated.' }
+        format.html { redirect_to after_update_path, notice: 'Issue was successfully updated.' }
       end
     else
       render_invalid_form(:edit)

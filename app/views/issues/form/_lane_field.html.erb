@@ -1,0 +1,25 @@
+<%# Lane dropdown for the issue forms. Locals: lanes, selected (a lane or nil, defaults to the first). %>
+<% selected = local_assigns[:selected] || lanes.first %>
+<div id="issue_form_lane" class="relative">
+  <button type="button"
+          data-action="click->issue-form#toggleDropdown"
+          data-dropdown="lane"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors cursor-pointer">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
+    </svg>
+    <span data-issue-form-target="laneLabel"><%= selected&.name || "Backlog" %></span>
+  </button>
+  <div data-issue-form-target="laneDropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
+    <% lanes.each do |lane| %>
+      <button type="button"
+              data-action="click->issue-form#selectLane"
+              data-lane-id="<%= lane.id %>"
+              data-lane-name="<%= lane.name %>"
+              class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer first:rounded-t-md last:rounded-b-md">
+        <%= lane.name %>
+      </button>
+    <% end %>
+  </div>
+  <%= hidden_field_tag "issue[lane_id]", selected&.id, id: "issue_lane_id", data: { issue_form_target: "laneInput" } %>
+</div>

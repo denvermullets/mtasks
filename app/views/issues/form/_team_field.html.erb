@@ -1,0 +1,45 @@
+<%#
+  Team selector for the new and edit issue forms. Picking a team only changes the form: the server
+  streams in that team's lanes, members, projects and labels, and the issue is created in (or
+  moved to) the team when the form is saved. Replaced as a whole by the switch streams.
+  Locals:
+    team       - the team the form will save the issue under
+    switch_url - lambda taking a team, returning the URL that streams the form fields for it
+    clears_project_of - optional issue; warns when moving it would clear its project
+%>
+<% other_teams = user_teams.reject { |t| t == team } %>
+<div id="issue_form_team" class="relative">
+  <button type="button"
+          data-action="click->issue-form#toggleDropdown"
+          data-dropdown="team"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm font-medium hover:bg-hover-highlight transition-colors cursor-pointer">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6 0a3 3 0 10-2.83-4"></path>
+    </svg>
+    <span><%= team.name %></span>
+    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+    </svg>
+  </button>
+  <div data-issue-form-target="teamDropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
+    <% if other_teams.any? %>
+      <% other_teams.each do |option| %>
+        <button type="button"
+                data-action="click->issue-form#switchTeam"
+                data-switch-url="<%= switch_url.call(option) %>"
+                class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors cursor-pointer first:rounded-t-md last:rounded-b-md">
+          <%= option.name %>
+        </button>
+      <% end %>
+    <% else %>
+      <div class="px-3 py-2 text-sm text-gray-500">No other teams available</div>
+    <% end %>
+  </div>
+  <%= hidden_field_tag "issue[team_id]", team.id, id: "issue_team_id" %>
+  <% moving = local_assigns[:clears_project_of] %>
+  <% if moving && moving.team != team %>
+    <p class="mt-1 text-xs text-gray-500">
+      Moves to <%= team.name %> on save (new identifier)<%= ", clearing its project" if IssueTeamMover.clears_project?(moving, Current.user) %>.
+    </p>
+  <% end %>
+</div>

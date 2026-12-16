@@ -16,7 +16,7 @@
   <div class="flex-1 overflow-y-auto p-8">
     <div class="max-w-4xl mx-auto">
       <%= form_with model: [@issue.team, @issue], data: { controller: "issue-form submit-on-cmd-enter", turbo: false } do |form| %>
-        <!-- Identifier + Team selector -->
+        <!-- Identifier + Team selector (the move happens on save) -->
         <div class="mb-6 flex items-center gap-2">
           <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm font-medium">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -24,7 +24,10 @@
             </svg>
             <%= @issue.identifier %>
           </div>
-          <%= render "issues/team_picker", issue: @issue, controller: "issue-form" %>
+          <% if @issue.home_team_member?(Current.user) %>
+            <%= render "issues/form/team_field", team: @form_team || @issue.team, clears_project_of: @issue,
+                       switch_url: ->(team) { edit_team_issue_path(current_team, @issue, target_team_id: team.id) } %>
+          <% end %>
         </div>
         <!-- Issue Title -->
         <div class="mb-6">
@@ -56,33 +59,11 @@
           <%= render "user_mentions/dropdown" %>
         </div>
         <!-- Property Buttons -->
+        <% form_team = @form_team || @issue.team %>
+        <% selection = issue_form_selection(@issue, team: form_team, lanes: @lanes, members: @team_members) %>
         <div class="flex flex-wrap gap-2 mb-8">
-          <!-- Lane (Backlog) -->
-          <div class="relative">
-            <button type="button"
-                    data-action="click->issue-form#toggleDropdown"
-              data-dropdown="lane"
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path>
-              </svg>
-              <span data-issue-form-target="laneLabel">
-                <%= @issue.lane&.name || @lanes.first&.name || "Backlog" %>
-              </span>
-            </button>
-            <div data-issue-form-target="laneDropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
-              <% @lanes.each do |lane| %>
-                <button type="button"
-                        data-action="click->issue-form#selectLane"
-                  data-lane-id="<%= lane.id %>"
-                  data-lane-name="<%= lane.name %>"
-                  class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors first:rounded-t-md last:rounded-b-md">
-                  <%= lane.name %>
-                </button>
-              <% end %>
-            </div>
-            <%= form.hidden_field :lane_id, value: @issue.lane_id || @lanes.first&.id, data: { issue_form_target: "laneInput" } %>
-          </div>
+          <!-- Lane -->
+          <%= render "issues/form/lane_field", lanes: @lanes, selected: selection[:lane] %>
           <!-- Priority -->
           <div class="relative">
             <button type="button"
@@ -110,71 +91,9 @@
             <%= form.hidden_field :priority, value: @issue.priority || "no_priority", data: { issue_form_target: "priorityInput" } %>
           </div>
           <!-- Assignee -->
-          <div class="relative">
-            <button type="button"
-                    data-action="click->issue-form#toggleDropdown"
-              data-dropdown="assignee"
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
-              </svg>
-              <span data-issue-form-target="assigneeLabel">
-                <%= @issue.assignee&.name || "No assignee" %>
-              </span>
-            </button>
-            <div data-issue-form-target="assigneeDropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
-              <button type="button"
-                      data-action="click->issue-form#selectAssignee"
-                data-assignee-id
-                data-assignee-name="No assignee"
-                class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors first:rounded-t-md">
-                No assignee
-              </button>
-              <% @team_members.each do |member| %>
-                <button type="button"
-                        data-action="click->issue-form#selectAssignee"
-                  data-assignee-id="<%= member.id %>"
-                  data-assignee-name="<%= member.name %>"
-                  class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors last:rounded-b-md">
-                  <%= member.name %>
-                </button>
-              <% end %>
-            </div>
-            <%= form.hidden_field :assignee_id, value: @issue.assignee_id || "", data: { issue_form_target: "assigneeInput" } %>
-          </div>
+          <%= render "issues/form/assignee_field", members: @team_members, selected: selection[:assignee] %>
           <!-- Project -->
-          <div class="relative">
-            <button type="button"
-                    data-action="click->issue-form#toggleDropdown"
-              data-dropdown="project"
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
-              </svg>
-              <span data-issue-form-target="projectLabel">
-                <%= project_label(@issue.project, @issue.team) || "No project" %>
-              </span>
-            </button>
-            <div data-issue-form-target="projectDropdown" class="hidden absolute top-full left-0 mt-1 min-w-[200px] bg-foreground border border-stroke rounded-md shadow-lg z-10">
-              <button type="button"
-                      data-action="click->issue-form#selectProject"
-                data-project-id
-                data-project-name="No project"
-                class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors first:rounded-t-md">
-                No project
-              </button>
-              <% @projects.each do |project| %>
-                <button type="button"
-                        data-action="click->issue-form#selectProject"
-                  data-project-id="<%= project.id %>"
-                  data-project-name="<%= project.name %>"
-                  class="w-full text-left px-3 py-2 text-sm text-gray-300 hover:bg-hover-highlight transition-colors last:rounded-b-md">
-                  <%= project.name %>
-                </button>
-              <% end %>
-            </div>
-            <%= form.hidden_field :project_id, value: @issue.project_id || "", data: { issue_form_target: "projectInput" } %>
-          </div>
+          <%= render "issues/form/project_field", team: form_team, projects: @projects, selected: selection[:project] %>
           <!-- Estimate -->
           <div class="relative">
             <button type="button"
@@ -220,23 +139,7 @@
                 class: "bg-transparent border-0 p-0 text-sm text-gray-300 focus:outline-none focus:ring-0 cursor-pointer" %>
           </label>
           <!-- Labels -->
-          <div class="relative">
-            <button type="button"
-                    data-action="click->issue-form#toggleLabelsDropdown"
-              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-foreground border border-stroke text-gray-300 text-sm hover:bg-hover-highlight transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
-              </svg>
-              <span data-issue-form-target="labelsLabel">
-                <% if @issue.labels.any? %>
-                  <%= @issue.labels.count %> label<%= 's' if @issue.labels.count > 1 %>
-                <% else %>
-                  Labels
-                <% end %>
-              </span>
-            </button>
-            <%= render "labels/new_issue_picker", team_id: @issue.team_id, labels: @labels, selected_label_ids: @issue.label_ids %>
-          </div>
+          <%= render "issues/form/labels_field", team: form_team, labels: @labels, selected: selection[:labels] %>
         </div>
         <!-- Existing Attachments -->
         <% if @issue.files.attached? %>

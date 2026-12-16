@@ -11,6 +11,7 @@ module Api
       include CrossTeamWriteGuards
       include IssueKeysetPagination
       include IssueIdentifierLookup
+      include ApiIssueTeamSwitching
 
       FILTER_PARAMS = %i[lane_id assignee_id project_id priority].freeze
 
@@ -57,24 +58,21 @@ module Api
         end
       end
 
+      # issue[team_id] naming another team moves the issue there first (as #move does), then the
+      # other fields are checked against and applied in that team. Either all of it happens or none.
       def update
-        foreign = foreign_team_references(issue_params)
-        return render_foreign_team_references(foreign) if foreign.any?
-
-        @issue.assign_attributes_touching_labels(issue_params)
-        @issue.apply_lane_timestamps!
-        IssueAssigneeDrop.call(@issue)
-
-        if @issue.save
-          @issue.enqueue_velocity_recalculation!
-          IssueAfterUpdateJob.perform_later(
-            issue_id: @issue.id, user_id: current_user.id, version_id: @issue.versions.last&.id
-          )
-          track_api_issue_updated
-          render json: serialize(@issue)
-        else
-          render_validation_errors(@issue)
+        Issue.transaction do
+          raise ActiveRecord::Rollback unless move_to_requested_team? && apply_update?
         end
+        return if performed?
+
+        track_api_feature('issue-transfer', 'move', entity: 'issue') if @moved
+        @issue.enqueue_velocity_recalculation!
+        IssueAfterUpdateJob.perform_later(
+          issue_id: @issue.id, user_id: current_user.id, version_id: @issue.versions.last&.id
+        )
+        track_api_issue_updated
+        render json: serialize(@issue, detailed: @moved)
       end
 
       # Mirrors the web destroy: any team member may delete, and the project's velocity is

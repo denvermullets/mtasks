@@ -1,0 +1,2 @@
+<%= render "issues/form/team_scoped_fields", issue: @issue, team: @form_team || @issue.team,
+           switch_url: ->(team) { edit_team_issue_path(current_team, @issue, target_team_id: team.id) } %>
