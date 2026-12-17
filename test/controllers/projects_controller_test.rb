@@ -143,6 +143,24 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/turbo-stream/, @response.content_type)
   end
 
+  test 'sidebar date change also refreshes the progress chart' do
+    lane = @team.lanes.create!(name: 'Backlog', position: 0)
+    @team.issues.create!(title: 'Chart Issue', lane: lane, creator: @user, project: @project, created_at: 5.days.ago)
+    @project.update_columns(total_issues_count: 1) # normally cached by ProjectVelocityJob
+
+    patch team_project_path(@team, @project),
+          params: { project: { start_date: 5.days.ago.to_date, due_date: 10.days.from_now.to_date } },
+          headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html', 'Turbo-Frame' => 'project_sidebar' }
+
+    assert_response :success
+    assert_select 'turbo-stream[action=replace][target=project_sidebar]'
+    assert_select "turbo-stream[action=replace][target=project_progress_chart_#{@project.id}]" do
+      expected = @project.reload.expected_progress_line
+      assert_not_empty expected
+      assert_select '[data-progress-chart-expected-value=?]', expected.to_json
+    end
+  end
+
   test 'update clears roadmap_commitment when blank' do
     @project.update!(roadmap_commitment: 'next')
 

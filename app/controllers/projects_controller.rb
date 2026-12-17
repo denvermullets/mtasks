@@ -143,11 +143,19 @@ class ProjectsController < ApplicationController
 
   def render_sidebar_stream
     load_form_data
-    render turbo_stream: turbo_stream.replace(
-      'project_sidebar',
-      partial: 'projects/sidebar',
-      locals: { project: @project, team_members: @team_members, labels: @labels }
-    )
+    render turbo_stream: [
+      turbo_stream.replace(
+        'project_sidebar',
+        partial: 'projects/sidebar',
+        locals: { project: @project, team_members: @team_members, labels: @labels }
+      ),
+      # Start/due dates drive the chart's expected line, so redraw it alongside the sidebar.
+      turbo_stream.replace(
+        "project_progress_chart_#{@project.id}",
+        partial: 'projects/progress_chart',
+        locals: { project: @project }
+      )
+    ]
   end
 
   def load_show_data!
