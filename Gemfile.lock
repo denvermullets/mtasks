@@ -460,7 +460,7 @@ DEPENDENCIES
   faraday-retry
   image_processing (~> 2.3.1)
   importmap-rails
-  json (<= 3.2.0)
+  json (<= 3.3.1)
   jwt
   octokit
   paper_trail
