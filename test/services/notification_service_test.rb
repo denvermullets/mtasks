@@ -128,4 +128,38 @@ class NotificationServiceTest < ActiveSupport::TestCase
     NotificationService.call(issue: @issue, actor: @actor, action: 'changed_status', version: status)
     assert_equal [bea.id, @creator.id].sort, Notification.pluck(:user_id).sort
   end
+
+  test 'commented notifies everyone who has already commented, plus creator and assignee' do
+    participant = User.create!(name: 'Pat', email: 'ns_pat@example.com', password: 'password')
+    TeamMembership.create!(user: participant, team: @team)
+    @issue.comments.create!(user: participant, body: 'earlier')
+    comment = @issue.comments.create!(user: @actor, body: 'new')
+
+    assert_difference -> { Notification.where(action: 'commented').count }, 3 do
+      NotificationService.call(issue: @issue, actor: @actor, action: 'commented', comment: comment)
+    end
+
+    recipients = Notification.where(action: 'commented').map(&:user)
+    assert_equal [@assignee, @creator, participant].sort_by(&:id), recipients.sort_by(&:id)
+    assert(Notification.where(action: 'commented').all? { |n| n.comment == comment })
+  end
+
+  test 'commented never notifies the commenter and notifies each participant once' do
+    @issue.comments.create!(user: @creator, body: 'first')
+    @issue.comments.create!(user: @creator, body: 'second')
+    comment = @issue.comments.create!(user: @creator, body: 'third')
+
+    NotificationService.call(issue: @issue, actor: @creator, action: 'commented', comment: comment)
+
+    assert_equal [@assignee], Notification.where(action: 'commented').map(&:user)
+  end
+
+  test 'non-comment actions do not notify commenters' do
+    participant = User.create!(name: 'Pat', email: 'ns_pat2@example.com', password: 'password')
+    @issue.comments.create!(user: participant, body: 'earlier')
+
+    NotificationService.call(issue: @issue, actor: @actor, action: 'updated')
+
+    assert_not_includes Notification.all.map(&:user), participant
+  end
 end

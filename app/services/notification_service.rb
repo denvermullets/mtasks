@@ -116,7 +116,13 @@ class NotificationService < Service
     users = []
     users << @issue.creator if @issue.creator
     users << assignee if assignee
+    users.concat(commenters) if @action == 'commented'
     users.uniq.reject { |u| u == @actor }
+  end
+
+  # Everyone who has commented on the issue, so a reply reaches the whole conversation.
+  def commenters
+    User.where(id: @issue.comments.select(:user_id)).to_a
   end
 
   # The assignee as of @version, not the live one: jobs run async, so the issue may have been reassigned
