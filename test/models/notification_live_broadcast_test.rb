@@ -38,7 +38,7 @@ class NotificationLiveBroadcastTest < ActiveSupport::TestCase
     assert_no_broadcasts(stream(@bea))
   end
 
-  test 'a creation notification broadcasts created, and the rollup broadcasts updated' do
+  test 'each creation notification broadcasts its own created, never an updated rollup' do
     perform_enqueued_jobs { NotificationService.notify_issue_created(issue: @issue, actor: @ryan) }
     notification = Notification.find_by!(user: @owner)
     assert_equal [{ 'type' => 'notification.created', 'notification_id' => notification.id }], live_messages(@owner)
@@ -46,8 +46,9 @@ class NotificationLiveBroadcastTest < ActiveSupport::TestCase
     second = Issue.create!(title: 'T2', team: @team, lane: @lane, creator: @ryan)
     perform_enqueued_jobs { NotificationService.notify_issue_created(issue: second, actor: @ryan) }
 
-    assert_equal 1, Notification.where(user: @owner).count
-    assert_equal({ 'type' => 'notification.updated', 'notification_id' => notification.id }, live_messages(@owner).last)
+    assert_equal 2, Notification.where(user: @owner).count
+    newest = Notification.where(user: @owner).order(:id).last
+    assert_equal({ 'type' => 'notification.created', 'notification_id' => newest.id }, live_messages(@owner).last)
     assert_equal 2, live_messages(@owner).size
   end
 

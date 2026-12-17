@@ -59,76 +59,16 @@ class NotificationServiceIssueCreatedTest < ActiveSupport::TestCase
     assert_equal %w[issue_created], for_user(@owner).pluck(:action)
   end
 
-  test 'three creations in the window roll up with the same actor' do
-    create_issue(@ryan)
-    travel 3.minutes
-    create_issue(@ryan)
-    travel 3.minutes
-    last = create_issue(@ryan)
+  test 'a burst of creations gives one notification per issue, never a rollup' do
+    issues = [create_issue(@ryan), create_issue(@bea), create_issue(@ryan)]
 
-    assert_equal 1, for_user(@admin).count
-    notification = for_user(@admin).sole
-    assert_equal 'issues_created', notification.action
-    assert_equal 3, notification.group_count
-    assert_equal 'Ryan created 3 issues in Platform', notification.message
-    assert_equal last, notification.issue
-    assert_equal @ryan, notification.actor
-    assert_nil notification.read_at
-    assert_equal 1, for_user(@owner).count
-  end
-
-  test 'a mixed-actor rollup uses the neutral message and keeps it' do
-    create_issue(@ryan)
-    create_issue(@bea)
-    notification = for_user(@admin).sole
-    assert_equal 2, notification.group_count
-    assert_equal '2 issues were created in Platform', notification.message
-    assert_equal @bea, notification.actor
-
-    create_issue(@bea)
-    notification.reload
-    assert_equal 3, notification.group_count
-    assert_equal '3 issues were created in Platform', notification.message
-  end
-
-  test 'the window slides with each creation' do
-    create_issue(@ryan)
-    travel 8.minutes
-    create_issue(@ryan)
-    travel 8.minutes
-    create_issue(@ryan)
-
-    assert_equal 3, for_user(@admin).sole.group_count
-  end
-
-  test 'a creation after the window starts a new individual notification' do
-    create_issue(@ryan)
-    travel NotificationService::ROLLUP_WINDOW + 1.minute
-    create_issue(@ryan)
-
-    assert_equal 2, for_user(@admin).count
-    assert_equal %w[issue_created issue_created], for_user(@admin).pluck(:action)
-  end
-
-  test 'a read rollup is not extended' do
-    create_issue(@ryan)
-    create_issue(@ryan)
-    for_user(@admin).sole.mark_as_read!
-    create_issue(@ryan)
-
-    assert_equal 2, for_user(@admin).count
-    assert_equal 'issue_created', for_user(@admin).order(:id).last.action
-    assert_equal 2, for_user(@admin).order(:id).first.group_count
-  end
-
-  test 'a notification for another team is not rolled up' do
-    other_team = Team.create!(name: 'Other', identifier: 'OTH', workspace: @team.workspace)
-    TeamMembership.create!(user: @admin, team: other_team, role: :admin)
-    other_lane = Lane.create!(name: 'Backlog', team: other_team, position: 0)
-    create_issue(@ryan)
-    create_issue(@ryan, team: other_team, lane: other_lane)
-
-    assert_equal 2, for_user(@admin).count
+    notifications = for_user(@admin).order(:id)
+    assert_equal 3, notifications.count
+    assert_equal %w[issue_created] * 3, notifications.pluck(:action)
+    assert_equal issues, notifications.map(&:issue)
+    assert_equal [1, 1, 1], notifications.pluck(:group_count)
+    assert_equal issues.map { |i| "#{i.creator.name} created #{i.identifier}" }, notifications.pluck(:message)
+    assert_equal 3, for_user(@owner).count
   end
 
   test 'admins of the project team get nothing for a cross-team issue' do

@@ -1,8 +1,4 @@
 class NotificationService < Service
-  # An unread issue_created/issues_created row updated within this window absorbs the next creation.
-  ROLLUP_WINDOW = 10.minutes
-  CREATED_ACTIONS = %w[issue_created issues_created].freeze
-
   def initialize(issue:, actor:, action:, version: nil, comment: nil)
     @issue = issue
     @actor = actor
@@ -26,7 +22,7 @@ class NotificationService < Service
     NotificationJob.perform_later(issue_id: issue.id, actor_id: actor.id, action: 'assigned')
   end
 
-  # Entry point for "issue was created": tells the team's admins, rolling bursts up into one row.
+  # Entry point for "issue was created": tells the team's admins, one row per issue (never rolled up).
   def self.notify_issue_created(issue:, actor:)
     return unless issue && actor
 
@@ -59,38 +55,7 @@ class NotificationService < Service
   end
 
   def notify_admins_of_creation
-    creation_recipients.find_each { |admin| notify_or_roll_up(admin) }
-  end
-
-  def notify_or_roll_up(admin)
-    Notification.transaction do
-      existing = rollup_candidates(admin).lock.first
-      existing ? roll_up(existing) : notify(admin, 'issue_created')
-    end
-  end
-
-  def rollup_candidates(admin)
-    Notification.unread.joins(:issue)
-                .where(user: admin, action: CREATED_ACTIONS, issues: { team_id: @issue.team_id })
-                .where(updated_at: ROLLUP_WINDOW.ago..).order(updated_at: :desc)
-  end
-
-  def roll_up(notification)
-    count = notification.group_count + 1
-    team_name = @issue.team.name
-    message = if notification.actor_id == @actor.id && !mixed_rollup?(notification)
-                "#{@actor.name} created #{count} issues in #{team_name}"
-              else
-                "#{count} issues were created in #{team_name}"
-              end
-    notification.update!(action: 'issues_created', group_count: count, issue: @issue,
-                         actor: @actor, message: message)
-    notification.deliver_live('notification.updated')
-  end
-
-  # Once creators differ the message switches to the "N issues were created" form and stays there.
-  def mixed_rollup?(notification)
-    notification.message.match?(/\A\d+ issues were created/)
+    creation_recipients.find_each { |admin| notify(admin, 'issue_created') }
   end
 
   def notify(recipient, action)
